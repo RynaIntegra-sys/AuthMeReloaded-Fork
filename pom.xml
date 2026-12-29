@@ -105,8 +105,9 @@
             ${settings.localRepository}/org/mockito/mockito-core/${dependencies.mockito.version}/mockito-core-${dependencies.mockito.version}.jar
         </dependencies.mockito.javaagent>
         <dependencies.velocity.version>3.4.0</dependencies.velocity.version>
+        <dependencies.paper26.version>26.1.2.build.74-stable</dependencies.paper26.version>
         <dependencies.bungeecord.version>1.21-R0.4</dependencies.bungeecord.version>
-        <dependencies.packetevents.version>2.15.0</dependencies.packetevents.version>
+        <dependencies.packetevents.version>2.15.1</dependencies.packetevents.version>
         <!-- Spigot -->
         <dependencies.spigot.version>1.16.5-R0.1-SNAPSHOT</dependencies.spigot.version>
         <dependencies.log4j-core.version>2.25.4</dependencies.log4j-core.version> <!-- version bundled 1.16.5 -->
@@ -165,6 +166,19 @@
                     </plugin>
                 </plugins>
             </build>
+        </profile>
+        <profile>
+            <id>java25-modules</id>
+            <activation>
+                <jdk>[25,)</jdk>
+            </activation>
+            <modules>
+                <module>authme-spigot-26</module>
+                <module>authme-paper-common-26</module>
+                <module>authme-paper-26</module>
+                <module>authme-folia-26</module>
+                <module>authme-velocity-26</module>
+            </modules>
         </profile>
         <!-- Skip long hash tests, reduce the test time of 20-30 seconds -->
         <profile>

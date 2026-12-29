@@ -24,8 +24,8 @@ You can also create your own translation file and, if you want, you can share it
 
 #### Features:
 <ul>
-  <li>Dedicated builds for <strong>Spigot Legacy</strong> (1.16–1.19), <strong>Spigot 1.21</strong> (1.20–1.21), <strong>Paper 1.21+</strong>, and <strong>Folia 1.21+</strong></li>
-  <li>Native proxy plugins for <strong>BungeeCord</strong> and <strong>Velocity</strong></li>
+  <li>Dedicated builds for <strong>Spigot Legacy</strong> (1.16–1.19), <strong>Spigot 1.21</strong> (1.20–1.21), and separate <strong>Spigot, Paper/Purpur, and Folia 26.x</strong> builds (26.1.2–26.4.1)</li>
+  <li>Native proxy plugins for <strong>BungeeCord</strong> (including 26.4.1-capable builds) and <strong>Velocity</strong> (3.x for older proxy deployments; 4.x for Minecraft 26.x)</li>
   <li><strong>E-Mail Recovery System!</strong></li>
   <li>Username spoofing protection.</li>
   <li>Countries Whitelist/Blacklist! <a href="https://dev.maxmind.com/geoip/legacy/codes/iso3166/">(country codes)</a></li>
@@ -42,7 +42,7 @@ You can also create your own translation file and, if you want, you can share it
   <li>Custom MySQL tables/columns names (useful with forum databases)</li>
   <li><strong>Cached database queries!</strong></li>
   <li><strong>Fully compatible with Citizens2, CombatTag, CombatTagPlus!</strong></li>
-  <li>Graphical login/register dialogs, with optional Paper/Folia pre-join dialogs</li>
+  <li>Graphical login/register dialogs, with optional Paper/Purpur/Folia pre-join dialogs</li>
   <li>Restricted users (associate a username with an IP)</li>
   <li>Protect player's inventory until correct authentication (requires PacketEvents)</li>
   <li><strong>Premium bypass: Mojang-account holders skip password auth (requires PacketEvents)</strong></li>
@@ -55,6 +55,20 @@ You can also create your own translation file and, if you want, you can share it
   <li><strong>Account importers for Auth+, LibreLogin, LimboAuth, nLogin, OpeNLogin, tiAuth — and built-in SQLite ↔ MySQL/MariaDB/PostgreSQL migration.</strong></li>
 </ul>
 
+#### Minecraft and proxy compatibility
+
+| Artifact | Supported target versions |
+|---|---|
+| Spigot Legacy | 1.16–1.19 (existing build) |
+| Spigot 1.21 | 1.20.x–1.21.x (existing build; retain its current compatibility limits) |
+| Paper / Folia 1.21 | 1.21.11+ (existing builds) |
+| Spigot 26.x | 26.1.2–26.4.1 (new build; Java 25) |
+| Paper 26.x / Purpur 26.x / Folia 26.x | 26.1.2–26.4.1 (new builds; Java 25; Purpur uses the Paper 26.x JAR) |
+| BungeeCord | Existing proxy plugin; use a 26.4.1-capable proxy build (Build 2119+) for 26.4.1 clients |
+| Velocity | Existing 3.x build for older deployments; Velocity 4.x build for Minecraft 26.x (Java 25) |
+
+The 26.x server artifacts are separate from the existing 1.x artifacts. They are compiled against the 26.1.2 API baseline to retain compatibility across the 26.x release line. Runtime testing against each server implementation is still required before treating every listed patch release as independently verified.
+
 #### Configuration
 [How to configure AuthMe](https://github.com/AuthMe/AuthMeReloaded/blob/master/docs/config.md)
 
@@ -64,7 +78,7 @@ AuthMe can display graphical login/register dialogs instead of chat-based prompt
 - `settings.registration.dialog.postJoin.enable` enables the **post-join** dialog flow.
 - `settings.registration.dialog.preJoin.enable` enables the **pre-join** dialog flow on **Paper/Folia**.
 - Both options are independent: you can enable either one, both, or neither.
-- Pre-join dialogs currently require modern dialog-capable server versions such as **Paper/Folia 1.21.11+**.
+- Pre-join dialogs currently require modern dialog-capable server versions such as **Paper/Purpur/Folia 1.21.11+** (or the corresponding 26.x builds).
 - Verified premium players skip the pre-join dialog entirely when premium bypass is enabled.
 
 #### Premium bypass
