@@ -70,6 +70,15 @@ public class ConverterCommand implements ExecutableCommand {
         sender.sendMessage("[AuthMe] Successfully started " + arguments.get(0));
     }
 
+    /**
+     * Returns the names of the registered conversion jobs.
+     *
+     * @return available conversion job names
+     */
+    public List<String> getTabCompletions() {
+        return List.copyOf(CONVERTERS.keySet());
+    }
+
     private static Class<? extends Converter> getConverterClassFromArgs(List<String> arguments) {
         return arguments.isEmpty()
             ? null

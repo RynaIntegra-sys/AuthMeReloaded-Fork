@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
  * Debug command main.
@@ -47,6 +48,19 @@ public class DebugCommand implements ExecutableCommand {
             return null;
         }
         return getSections().get(arguments.get(0).toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * Returns the debug sections the sender is allowed to use.
+     *
+     * @param sender the command sender
+     * @return permitted debug section names
+     */
+    public List<String> getTabCompletions(CommandSender sender) {
+        return getSections().values().stream()
+            .filter(section -> permissionsManager.hasPermission(sender, section.getRequiredPermission()))
+            .map(DebugSection::getName)
+            .collect(Collectors.toList());
     }
 
     private void sendAvailableSections(CommandSender sender) {

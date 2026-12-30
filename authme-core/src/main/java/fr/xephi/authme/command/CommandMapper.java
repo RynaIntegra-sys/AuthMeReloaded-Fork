@@ -72,6 +72,16 @@ public class CommandMapper {
     }
 
     /**
+     * Finds a registered base command by its label, including namespaced Bukkit labels.
+     *
+     * @param label the command label
+     * @return the matching base command, or null if none matches
+     */
+    public CommandDescription getBaseCommandDescription(String label) {
+        return getBaseCommand(label);
+    }
+
+    /**
      * Return all {@link ExecutableCommand} classes referenced in {@link CommandDescription} objects.
      *
      * @return all classes

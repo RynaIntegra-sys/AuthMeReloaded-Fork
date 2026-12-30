@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
 
 /**
  * Registers AuthMe commands in the Paper-derived Brigadier tree while delegating
@@ -35,9 +36,24 @@ public final class PaperBrigadierCommandRegistrar {
     private static final String EXTRA_ARGUMENTS_NAME = "extraArgs";
 
     private final BiFunction<CommandSender, List<String>, Boolean> commandExecutor;
+    private final BiFunction<CommandSender, List<String>, List<String>> tabCompleter;
+    private final BiPredicate<CommandSender, CommandDescription> permissionChecker;
 
     PaperBrigadierCommandRegistrar(BiFunction<CommandSender, List<String>, Boolean> commandExecutor) {
+        this(commandExecutor, (sender, parts) -> List.of(), (sender, command) -> true);
+    }
+
+    PaperBrigadierCommandRegistrar(BiFunction<CommandSender, List<String>, Boolean> commandExecutor,
+                                   BiFunction<CommandSender, List<String>, List<String>> tabCompleter) {
+        this(commandExecutor, tabCompleter, (sender, command) -> true);
+    }
+
+    PaperBrigadierCommandRegistrar(BiFunction<CommandSender, List<String>, Boolean> commandExecutor,
+                                   BiFunction<CommandSender, List<String>, List<String>> tabCompleter,
+                                   BiPredicate<CommandSender, CommandDescription> permissionChecker) {
         this.commandExecutor = commandExecutor;
+        this.tabCompleter = tabCompleter;
+        this.permissionChecker = permissionChecker;
     }
 
     void registerCommands(AuthMe plugin, Collection<CommandDescription> commands) {
@@ -66,6 +82,7 @@ public final class PaperBrigadierCommandRegistrar {
 
     private LiteralArgumentBuilder<CommandSourceStack> buildLiteralNode(String label, CommandDescription command) {
         LiteralArgumentBuilder<CommandSourceStack> builder = LiteralArgumentBuilder.<CommandSourceStack>literal(label)
+            .requires(source -> permissionChecker.test(source.getSender(), command))
             .executes(this::executeInput);
 
         if (!command.getChildren().isEmpty()) {
@@ -100,6 +117,20 @@ public final class PaperBrigadierCommandRegistrar {
                 RequiredArgumentBuilder.<CommandSourceStack, String>argument(argument.getName(),
                     isLastArgument ? StringArgumentType.greedyString() : anyWord())
                     .executes(this::executeInput);
+            argBuilder.suggests((context, suggestionsBuilder) -> {
+                List<String> parts = CommandUtils.splitInput(context.getInput());
+                if (context.getInput().endsWith(" ")) {
+                    parts.add("");
+                }
+                List<String> suggestions = tabCompleter.apply(
+                    context.getSource().getSender(), parts);
+                if (suggestions != null) {
+                    for (String suggestion : suggestions) {
+                        suggestionsBuilder.suggest(suggestion);
+                    }
+                }
+                return suggestionsBuilder.buildFuture();
+            });
             if (innerChain != null) {
                 argBuilder.then(innerChain);
             }

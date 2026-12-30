@@ -16,6 +16,9 @@ import java.util.Locale;
 /** Manages AuthMe's IP whitelist and blacklist at runtime. */
 public class IpAccessCommand implements ExecutableCommand {
 
+    /** Number of arguments required by the remove action. */
+    private static final int REMOVE_ARGUMENT_COUNT = 3;
+
     @Inject
     private Settings settings;
 
@@ -134,6 +137,63 @@ public class IpAccessCommand implements ExecutableCommand {
         }
         saveAndReload(sender, "IP " + list + " entry " + (action.equals("add") ? "added: " : "removed: ")
             + requestedMatcher);
+    }
+
+    /**
+     * Returns context-sensitive tab completions for the IP access-control
+     * command.
+     *
+     * @param arguments arguments following the ipaccess label, including the
+     *                  current partial argument
+     * @return matching command arguments
+     */
+    public List<String> getTabCompletions(final List<String> arguments) {
+        if (arguments.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        final String action = arguments.get(0).toLowerCase(Locale.ROOT);
+        if (arguments.size() == 1) {
+            List<String> actions = List.of(
+                "add", "remove", "list", "enable", "disable");
+            return filterCompletions(actions, arguments.get(0));
+        }
+
+        if (arguments.size() == 2) {
+            List<String> lists;
+            if (action.equals("enable") || action.equals("disable")) {
+                lists = Collections.singletonList("whitelist");
+            } else if (action.equals("add") || action.equals("remove")
+                || action.equals("list")) {
+                lists = List.of("whitelist", "blacklist");
+            } else {
+                return Collections.emptyList();
+            }
+            return filterCompletions(lists, arguments.get(1));
+        }
+
+        if (arguments.size() == REMOVE_ARGUMENT_COUNT
+            && action.equals("remove")) {
+            String list = arguments.get(1).toLowerCase(Locale.ROOT);
+            if (!list.equals("whitelist") && !list.equals("blacklist")) {
+                return Collections.emptyList();
+            }
+            return filterCompletions(getEntries(list), arguments.get(2));
+        }
+
+        return Collections.emptyList();
+    }
+
+    private static List<String> filterCompletions(final List<String> candidates,
+                                                  final String input) {
+        String prefix = input.toLowerCase(Locale.ROOT);
+        List<String> matches = new ArrayList<>();
+        for (String candidate : candidates) {
+            if (candidate.toLowerCase(Locale.ROOT).startsWith(prefix)) {
+                matches.add(candidate);
+            }
+        }
+        return matches;
     }
 
     private boolean hasValidWhitelistEntries(List<String> entries) {

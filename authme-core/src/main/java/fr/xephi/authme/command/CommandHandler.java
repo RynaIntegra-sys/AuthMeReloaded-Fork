@@ -1,17 +1,26 @@
 package fr.xephi.authme.command;
 
 import ch.jalu.injector.factory.Factory;
+import fr.xephi.authme.command.executable.authme.ConverterCommand;
+import fr.xephi.authme.command.executable.authme.IpAccessCommand;
+import fr.xephi.authme.command.executable.authme.debug.DebugCommand;
 import fr.xephi.authme.command.help.HelpProvider;
 import fr.xephi.authme.message.MessageKey;
 import fr.xephi.authme.message.Messages;
 import fr.xephi.authme.permission.PermissionsManager;
 import fr.xephi.authme.util.StringUtils;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
 import javax.inject.Inject;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -63,6 +72,160 @@ public class CommandHandler {
         parts.add(0, bukkitCommandLabel);
 
         return processCommand(sender, parts);
+    }
+
+    /**
+     * Returns permission-aware, argument-aware completions for registered commands.
+     *
+     * @param sender the command sender
+     * @param commandLabel the root Bukkit command label
+     * @param arguments command arguments, including the current partial argument
+     * @return matching suggestions, or null when this handler does not own the command
+     */
+    public List<String> tabComplete(final CommandSender sender,
+                                    final String commandLabel,
+                                    final String[] arguments) {
+        CommandDescription base = commandMapper.getBaseCommandDescription(commandLabel);
+        if (base == null) {
+            return null;
+        }
+        if (!permissionsManager.hasPermission(sender, base.getPermission())) {
+            return Collections.emptyList();
+        }
+
+        if (arguments.length == 0) {
+            return Collections.emptyList();
+        }
+
+        if (arguments.length == 1) {
+            return filterCompletions(getPermittedChildLabels(sender, base), arguments[0]);
+        }
+
+        CommandDescription child = findPermittedChild(sender, base, arguments[0]);
+        if (child == null) {
+            return Collections.emptyList();
+        }
+
+        List<String> commandArguments = Arrays.asList(arguments).subList(1, arguments.length);
+        if (child.getExecutableCommand() == IpAccessCommand.class) {
+            IpAccessCommand ipAccessCommand = (IpAccessCommand) commands.get(IpAccessCommand.class);
+            return ipAccessCommand == null ? Collections.emptyList()
+                : ipAccessCommand.getTabCompletions(commandArguments);
+        }
+
+        int argumentIndex = commandArguments.size() - 1;
+        if (child.getExecutableCommand() == DebugCommand.class && argumentIndex == 0) {
+            DebugCommand debugCommand = (DebugCommand) commands.get(DebugCommand.class);
+            return debugCommand == null ? Collections.emptyList()
+                : filterCompletions(debugCommand.getTabCompletions(sender), commandArguments.get(0));
+        }
+        if (child.getExecutableCommand() == ConverterCommand.class && argumentIndex == 0) {
+            ConverterCommand converterCommand = (ConverterCommand) commands.get(ConverterCommand.class);
+            return converterCommand == null ? Collections.emptyList()
+                : filterCompletions(converterCommand.getTabCompletions(), commandArguments.get(0));
+        }
+        if (argumentIndex < 0 || argumentIndex >= child.getArguments().size()) {
+            return Collections.emptyList();
+        }
+        String partial = commandArguments.get(argumentIndex);
+        return filterCompletions(getArgumentSuggestions(child.getArguments().get(argumentIndex), partial),
+            partial);
+    }
+
+    /**
+     * Returns completions for a Brigadier input string.
+     *
+     * @param sender the command sender
+     * @param parts command input split into its root label and arguments
+     * @return matching suggestions
+     */
+    public List<String> tabComplete(final CommandSender sender,
+                                    final List<String> parts) {
+        if (parts.isEmpty()) {
+            return Collections.emptyList();
+        }
+        String[] arguments = parts.subList(1, parts.size()).toArray(new String[0]);
+        return tabComplete(sender, parts.get(0), arguments);
+    }
+
+    /**
+     * Checks whether a sender may use a registered command.
+     *
+     * @param sender the command sender
+     * @param command the command description
+     * @return true if the sender has permission
+     */
+    public boolean hasPermission(CommandSender sender, CommandDescription command) {
+        return permissionsManager.hasPermission(sender, command.getPermission());
+    }
+
+    private List<String> getPermittedChildLabels(CommandSender sender, CommandDescription base) {
+        List<String> labels = new ArrayList<>();
+        for (CommandDescription child : base.getChildren()) {
+            if (permissionsManager.hasPermission(sender, child.getPermission())) {
+                labels.addAll(child.getLabels());
+            }
+        }
+        return labels;
+    }
+
+    private CommandDescription findPermittedChild(CommandSender sender, CommandDescription base, String label) {
+        for (CommandDescription child : base.getChildren()) {
+            if (child.hasLabel(label)
+                && permissionsManager.hasPermission(sender, child.getPermission())) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    private static List<String> getArgumentSuggestions(CommandArgumentDescription argument, String partial) {
+        String name = argument.getName().toLowerCase(Locale.ROOT);
+        String description = argument.getDescription().toLowerCase(Locale.ROOT);
+        if (name.equals("player") || name.equals("player/*")) {
+            List<String> players = new ArrayList<>();
+            if (name.equals("player/*")) {
+                players.add("*");
+            }
+            if (description.contains("online")) {
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    players.add(player.getName());
+                }
+            } else if (partial.length() >= 3) {
+                // Bukkit's offline-player index is the available non-blocking source for
+                // previously known names; AuthMe's datasource does not expose name enumeration.
+                for (OfflinePlayer player : Bukkit.getOfflinePlayers()) {
+                    String playerName = player.getName();
+                    if (playerName != null && playerName.toLowerCase(Locale.ROOT)
+                        .startsWith(partial.toLowerCase(Locale.ROOT))) {
+                        players.add(playerName);
+                        if (players.size() >= 100) {
+                            break;
+                        }
+                    }
+                }
+            }
+            return players;
+        }
+        if (name.equals("options")) {
+            return Collections.singletonList("force");
+        }
+        if (name.equals("mode")) {
+            return Arrays.asList("on", "off");
+        }
+        return Collections.emptyList();
+    }
+
+    private static List<String> filterCompletions(final List<String> candidates,
+                                                  final String input) {
+        String prefix = input.toLowerCase(Locale.ROOT);
+        List<String> matches = new ArrayList<>();
+        for (String candidate : candidates) {
+            if (candidate.toLowerCase(Locale.ROOT).startsWith(prefix) && !matches.contains(candidate)) {
+                matches.add(candidate);
+            }
+        }
+        return matches;
     }
 
     /**

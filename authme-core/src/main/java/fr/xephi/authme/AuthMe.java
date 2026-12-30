@@ -47,6 +47,7 @@ import fr.xephi.authme.platform.PlatformAdapter;
 import fr.xephi.authme.platform.TeleportAdapter;
 
 import java.io.File;
+import java.util.List;
 import java.util.ServiceLoader;
 import java.util.function.Consumer;
 
@@ -372,6 +373,23 @@ public class AuthMe extends JavaPlugin {
 
         // Handle the command
         return commandHandler.processCommand(sender, commandLabel, args);
+    }
+
+    /**
+     * Provides tab completion for AuthMe commands.
+     *
+     * @param sender the command sender
+     * @param command the Bukkit command
+     * @param alias the command alias used
+     * @param args the command arguments
+     * @return matching suggestions
+     */
+    @Override
+    public List<String> onTabComplete(final CommandSender sender,
+                                      final Command command, final String alias,
+                                      final String[] args) {
+        return commandHandler == null ? null
+            : commandHandler.tabComplete(sender, alias, args);
     }
 
     private String getServerNameVersionSafe() {
