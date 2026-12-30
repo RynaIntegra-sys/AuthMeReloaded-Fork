@@ -15,6 +15,22 @@ public final class VelocityConfigProperties implements SettingsHolder {
     public static final Property<List<String>> AUTH_SERVERS =
         newListProperty("authServers", "lobby");
 
+    @Comment("Enable the IP whitelist. When enabled, only matching addresses may connect.")
+    public static final Property<Boolean> IP_WHITELIST_ENABLED =
+        newProperty("ipAccessControl.whitelist.enabled", false);
+
+    @Comment("Numeric IPv4/IPv6 addresses or CIDR networks allowed by the IP whitelist")
+    public static final Property<List<String>> IP_WHITELIST_ENTRIES =
+        newListProperty("ipAccessControl.whitelist.entries");
+
+    @Comment("Numeric IPv4/IPv6 addresses or CIDR networks denied by the IP blacklist")
+    public static final Property<List<String>> IP_BLACKLIST_ENTRIES =
+        newListProperty("ipAccessControl.blacklist.entries");
+
+    @Comment("Temporary blacklist entries: address|expiry|reason (expiry is an ISO-8601 UTC instant)")
+    public static final Property<List<String>> IP_BLACKLIST_TEMPORARY_ENTRIES =
+        newListProperty("ipAccessControl.blacklist.temporaryEntries");
+
     @Comment("Treat every backend as an auth-aware server")
     public static final Property<Boolean> ALL_SERVERS_ARE_AUTH_SERVERS =
         newProperty("allServersAreAuthServers", false);

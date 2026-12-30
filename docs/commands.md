@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE! Do not edit this directly -->
-<!-- File auto-generated on Fri Sep 18 18:25:33 CST 2026. See authme-tools/src/test/java/tools/docs/commands/commands.tpl.md -->
+<!-- File auto-generated on Wed Dec 30 04:49:41 UTC 2026. See authme-tools/src/test/java/tools/docs/commands/commands.tpl.md -->
 
 ## AuthMe Commands
 You can use the following commands to use the features of AuthMe. Mandatory arguments are marked with `< >`
@@ -24,6 +24,8 @@ The command tree is shared across the current Spigot Legacy, Spigot 1.21, and Pa
   <br />Requires `authme.admin.getemail`
 - **/authme setemail** &lt;player> &lt;email>: Change the email address of the specified player.
   <br />Requires `authme.admin.changemail`
+- **/authme ipaccess** &lt;action> &lt;list> [address]: Manage IP access-control entries and toggle whitelist enforcement.
+  <br />Requires `authme.admin.ipaccess`
 - **/authme getip** &lt;player>: Get the IP address of the specified online player.
   <br />Requires `authme.admin.getip`
 - **/authme totp** &lt;player>: Returns whether the specified player has enabled two-factor authentication.
@@ -119,7 +121,6 @@ The command tree is shared across the current Spigot Legacy, Spigot 1.21, and Pa
   <br />Requires `authme.player.freemium`
 - **/freemium help** [query]: View detailed help for /freemium commands.
 
-
 ---
 
-This page was automatically generated on the [AuthMe/AuthMeReloaded repository](https://github.com/AuthMe/AuthMeReloaded/tree/master/docs/) on Fri Sep 18 18:25:33 CST 2026
+This page was automatically generated on the [AuthMe/AuthMeReloaded repository](https://github.com/AuthMe/AuthMeReloaded/tree/master/docs/) on Wed Dec 30 04:49:41 UTC 2026

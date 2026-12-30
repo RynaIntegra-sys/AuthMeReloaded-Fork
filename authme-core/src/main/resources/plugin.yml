@@ -34,7 +34,7 @@ libraries:
 commands:
   authme:
     description: AuthMe op commands
-    usage: /authme register|unregister|forcelogin|password|lastlogin|accounts|email|setemail|getip|totp|disabletotp|spawn|setspawn|firstspawn|setfirstspawn|purge|purgeplayer|backup|resetpos|purgebannedplayers|switchantibot|reload|version|converter|messages|recent|premium|freemium|debug
+    usage: /authme register|unregister|forcelogin|password|lastlogin|accounts|email|setemail|getip|totp|disabletotp|spawn|setspawn|firstspawn|setfirstspawn|purge|purgeplayer|backup|resetpos|purgebannedplayers|switchantibot|reload|version|converter|messages|recent|premium|freemium|ipaccess|debug
   email:
     description: Add email or recover password
     usage: /email show|add|change|recover|code|setpassword|confirm
@@ -94,6 +94,7 @@ permissions:
       authme.admin.forcelogin: true
       authme.admin.getemail: true
       authme.admin.getip: true
+      authme.admin.ipaccess: true
       authme.admin.lastlogin: true
       authme.admin.purge: true
       authme.admin.purgebannedplayers: true
@@ -362,3 +363,7 @@ permissions:
     description: When the server is full and someone with this permission joins the
       server, someone will be kicked.
     default: false
+
+  authme.admin.ipaccess:
+    description: Allows managing AuthMe IP whitelist and blacklist
+    default: op

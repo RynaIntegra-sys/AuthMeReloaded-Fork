@@ -22,11 +22,14 @@ import com.velocitypowered.api.proxy.messages.LegacyChannelIdentifier;
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import fr.xephi.authme.velocity.premium.VelocityPremiumVerificationManager;
+import fr.xephi.authme.premium.ipaccess.IpAccessControl;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.slf4j.Logger;
 
 import java.io.BufferedReader;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -47,6 +50,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.UUID;
+import java.time.Instant;
 
 final class VelocityProxyBridge {
 
@@ -69,6 +73,7 @@ final class VelocityProxyBridge {
     private final ProxyServer proxyServer;
     private final Logger logger;
     private VelocityProxyConfiguration configuration;
+    private volatile IpAccessControl ipAccessControl;
     private final VelocityAuthenticationStore authenticationStore;
     private final Map<String, AtomicInteger> pendingAutoLogins = new ConcurrentHashMap<>();
     private final Set<String> notifiedAuthServers = ConcurrentHashMap.newKeySet();
@@ -90,6 +95,7 @@ final class VelocityProxyBridge {
         this.proxyServer = proxyServer;
         this.logger = logger;
         this.configuration = configuration;
+        this.ipAccessControl = configuration.createIpAccessControl(message -> logger.warn("{}", message));
         this.authenticationStore = authenticationStore;
         this.premiumVerificationManager =
             new VelocityPremiumVerificationManager(logger,
@@ -145,6 +151,7 @@ final class VelocityProxyBridge {
 
     void reload(VelocityProxyConfiguration configuration) {
         this.configuration = configuration;
+        this.ipAccessControl = configuration.createIpAccessControl(message -> logger.warn("{}", message));
         logger.info("Configuration reloaded");
     }
 
@@ -478,6 +485,17 @@ final class VelocityProxyBridge {
     }
 
     void onPreLogin(PreLoginEvent event) {
+        if (event.getResult() != null && !event.getResult().isAllowed()) {
+            return;
+        }
+        InetSocketAddress socketAddress = event.getConnection() == null
+            ? null : event.getConnection().getRemoteAddress();
+        InetAddress address = socketAddress == null || socketAddress.isUnresolved() ? null : socketAddress.getAddress();
+        IpAccessControl.Decision decision = ipAccessControl.check(address, Instant.now());
+        if (!decision.allowed()) {
+            event.setResult(PreLoginEvent.PreLoginComponentResult.denied(Component.text(decision.reason())));
+            return;
+        }
         premiumVerificationManager.onPreLogin(event);
     }
 

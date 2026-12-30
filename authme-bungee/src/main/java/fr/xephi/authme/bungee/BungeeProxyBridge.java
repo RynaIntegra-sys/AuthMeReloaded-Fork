@@ -6,9 +6,10 @@ import com.google.common.io.ByteStreams;
 import fr.xephi.authme.bungee.premium.BungeePremiumOnlineModeHandler;
 import fr.xephi.authme.bungee.premium.PremiumVerificationManager;
 import fr.xephi.authme.bungee.premium.PremiumVerificationManagers;
+import fr.xephi.authme.premium.ipaccess.IpAccessControl;
 import net.md_5.bungee.api.ChatColor;
-import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.ProxyServer;
+import net.md_5.bungee.api.chat.TextComponent;
 import net.md_5.bungee.api.config.ServerInfo;
 import net.md_5.bungee.api.connection.ProxiedPlayer;
 import net.md_5.bungee.api.connection.Server;
@@ -25,6 +26,9 @@ import net.md_5.bungee.event.EventPriority;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -42,6 +46,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.UUID;
+import java.time.Instant;
 import java.util.logging.Logger;
 
 public final class BungeeProxyBridge implements Listener {
@@ -64,6 +69,7 @@ public final class BungeeProxyBridge implements Listener {
     private final ProxyServer proxyServer;
     private final Logger logger;
     private BungeeProxyConfiguration configuration;
+    private volatile IpAccessControl ipAccessControl;
     private final BungeeAuthenticationStore authenticationStore;
     private final Map<String, AtomicInteger> pendingAutoLogins = new ConcurrentHashMap<>();
     private final Set<String> notifiedAuthServers = ConcurrentHashMap.newKeySet();
@@ -86,6 +92,7 @@ public final class BungeeProxyBridge implements Listener {
         this.proxyServer = proxyServer;
         this.logger = logger;
         this.configuration = configuration;
+        this.ipAccessControl = configuration.createIpAccessControl(logger::warning);
         this.authenticationStore = authenticationStore;
         this.premiumOnlineModeHandler = new BungeePremiumOnlineModeHandler(this::requiresPremiumVerification);
         this.premiumVerificationManager =
@@ -141,6 +148,7 @@ public final class BungeeProxyBridge implements Listener {
 
     void reload(BungeeProxyConfiguration configuration) {
         this.configuration = configuration;
+        this.ipAccessControl = configuration.createIpAccessControl(logger::warning);
         premiumVerificationManager.refreshRegistration();
         logger.info("Configuration reloaded");
     }
@@ -177,6 +185,20 @@ public final class BungeeProxyBridge implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPreLogin(PreLoginEvent event) {
+        if (event.isCancelled()) {
+            return;
+        }
+        SocketAddress remoteSocketAddress = event.getConnection() == null
+            ? null : event.getConnection().getSocketAddress();
+        InetSocketAddress socketAddress = remoteSocketAddress instanceof InetSocketAddress
+            ? (InetSocketAddress) remoteSocketAddress : null;
+        InetAddress address = socketAddress == null || socketAddress.isUnresolved() ? null : socketAddress.getAddress();
+        IpAccessControl.Decision decision = ipAccessControl.check(address, Instant.now());
+        if (!decision.allowed()) {
+            event.setCancelled(true);
+            event.setReason(new TextComponent(decision.reason()));
+            return;
+        }
         if (!configuration.keepOfflineUuidCompatibility()) {
             // PlayerHandshakeEvent runs before LOGIN_START, so the connection name is still null there.
             // PreLoginEvent runs after LOGIN_START and before Bungee chooses the encryption path.

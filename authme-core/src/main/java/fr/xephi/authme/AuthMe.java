@@ -18,6 +18,7 @@ import fr.xephi.authme.platform.SchedulingAdapter;
 import fr.xephi.authme.security.crypts.Sha256;
 import fr.xephi.authme.service.BackupService;
 import fr.xephi.authme.service.BukkitService;
+import fr.xephi.authme.service.IpHistoryTracker;
 import fr.xephi.authme.service.MigrationService;
 import fr.xephi.authme.service.bungeecord.BungeeReceiver;
 import fr.xephi.authme.service.yaml.YamlParseException;
@@ -159,6 +160,9 @@ public class AuthMe extends JavaPlugin {
             return;
         }
 
+        // Record players already online when AuthMe starts or is reloaded.
+        recordOnlinePlayers();
+
         // Show settings warnings
         injector.getSingleton(SettingsWarner.class).logWarningsForMisconfigurations();
 
@@ -179,6 +183,14 @@ public class AuthMe extends JavaPlugin {
         // Purge on start if enabled
         PurgeService purgeService = injector.getSingleton(PurgeService.class);
         purgeService.runAutoPurge();
+    }
+
+    void recordOnlinePlayers() {
+        if (injector == null) {
+            return;
+        }
+        IpHistoryTracker ipHistoryTracker = injector.getSingleton(IpHistoryTracker.class);
+        injector.getSingleton(BukkitService.class).getOnlinePlayers().forEach(ipHistoryTracker::recordJoin);
     }
 
     /**
@@ -317,6 +329,12 @@ public class AuthMe extends JavaPlugin {
             onShutdownPlayerSaver.saveAllPlayers();
         }
 
+        // Use the same singleton as PlayerListener so queued writes are flushed on shutdown.
+        IpHistoryTracker ipHistoryTracker = injector == null ? null : injector.getIfAvailable(IpHistoryTracker.class);
+        if (ipHistoryTracker != null && bukkitService != null) {
+            bukkitService.getOnlinePlayers().forEach(ipHistoryTracker::recordLeave);
+        }
+
         // Do backup on stop if enabled
         if (backupService != null) {
             backupService.doBackup(BackupService.BackupCause.STOP);
@@ -324,6 +342,9 @@ public class AuthMe extends JavaPlugin {
 
         // Wait for tasks and close data source
         new TaskCloser(this, database).run();
+        if (ipHistoryTracker != null) {
+            ipHistoryTracker.close();
+        }
 
         // Disabled correctly
         Consumer<String> infoLogMethod = logger == null ? getLogger()::info : logger::info;

@@ -3,11 +3,13 @@ package fr.xephi.authme.velocity;
 import ch.jalu.configme.SettingsManager;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import fr.xephi.authme.velocity.config.VelocityConfigProperties;
+import fr.xephi.authme.premium.ipaccess.IpAccessControl;
 
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -26,6 +28,10 @@ final class VelocityProxyConfiguration {
     private final String loginServer;
     private final String sharedSecret;
     private final boolean keepOfflineUuidCompatibility;
+    private final boolean ipWhitelistEnabled;
+    private final List<String> ipWhitelistEntries;
+    private final List<String> ipBlacklistEntries;
+    private final List<String> ipBlacklistTemporaryEntries;
 
     VelocityProxyConfiguration(Set<String> authServers, boolean allServersAreAuthServers,
                                boolean serverSwitchRequiresAuth, String serverSwitchKickMessage,
@@ -34,6 +40,20 @@ final class VelocityProxyConfiguration {
                                Set<String> commandWhitelist, boolean chatRequiresAuth,
                                String loginServer, String sharedSecret,
                                boolean keepOfflineUuidCompatibility) {
+        this(authServers, allServersAreAuthServers, serverSwitchRequiresAuth, serverSwitchKickMessage,
+            autoLoginEnabled, sendOnLogoutEnabled, sendOnLogoutTarget, commandsRequireAuth, commandWhitelist,
+            chatRequiresAuth, loginServer, sharedSecret, keepOfflineUuidCompatibility,
+            false, List.of(), List.of(), List.of());
+    }
+
+    VelocityProxyConfiguration(Set<String> authServers, boolean allServersAreAuthServers,
+                               boolean serverSwitchRequiresAuth, String serverSwitchKickMessage,
+                               boolean autoLoginEnabled, boolean sendOnLogoutEnabled,
+                               String sendOnLogoutTarget, boolean commandsRequireAuth,
+                               Set<String> commandWhitelist, boolean chatRequiresAuth,
+                               String loginServer, String sharedSecret, boolean keepOfflineUuidCompatibility,
+                               boolean ipWhitelistEnabled, List<String> ipWhitelistEntries,
+                               List<String> ipBlacklistEntries, List<String> ipBlacklistTemporaryEntries) {
         this.authServers = authServers;
         this.allServersAreAuthServers = allServersAreAuthServers;
         this.serverSwitchRequiresAuth = serverSwitchRequiresAuth;
@@ -47,6 +67,10 @@ final class VelocityProxyConfiguration {
         this.loginServer = normalizeServerName(loginServer);
         this.sharedSecret = sharedSecret;
         this.keepOfflineUuidCompatibility = keepOfflineUuidCompatibility;
+        this.ipWhitelistEnabled = ipWhitelistEnabled;
+        this.ipWhitelistEntries = List.copyOf(ipWhitelistEntries);
+        this.ipBlacklistEntries = List.copyOf(ipBlacklistEntries);
+        this.ipBlacklistTemporaryEntries = List.copyOf(ipBlacklistTemporaryEntries);
     }
 
     static VelocityProxyConfiguration from(SettingsManager settingsManager) {
@@ -63,7 +87,11 @@ final class VelocityProxyConfiguration {
             settingsManager.getProperty(VelocityConfigProperties.CHAT_REQUIRES_AUTH),
             settingsManager.getProperty(VelocityConfigProperties.LOGIN_SERVER),
             settingsManager.getProperty(VelocityConfigProperties.PROXY_SHARED_SECRET),
-            settingsManager.getProperty(VelocityConfigProperties.PREMIUM_KEEP_OFFLINE_UUID_COMPATIBILITY));
+            settingsManager.getProperty(VelocityConfigProperties.PREMIUM_KEEP_OFFLINE_UUID_COMPATIBILITY),
+            settingsManager.getProperty(VelocityConfigProperties.IP_WHITELIST_ENABLED),
+            settingsManager.getProperty(VelocityConfigProperties.IP_WHITELIST_ENTRIES),
+            settingsManager.getProperty(VelocityConfigProperties.IP_BLACKLIST_ENTRIES),
+            settingsManager.getProperty(VelocityConfigProperties.IP_BLACKLIST_TEMPORARY_ENTRIES));
     }
 
     Set<String> authServers() {
@@ -112,6 +140,11 @@ final class VelocityProxyConfiguration {
 
     boolean keepOfflineUuidCompatibility() {
         return keepOfflineUuidCompatibility;
+    }
+
+    IpAccessControl createIpAccessControl(Consumer<String> warningConsumer) {
+        return IpAccessControl.create(ipWhitelistEnabled, ipWhitelistEntries, ipBlacklistEntries,
+            ipBlacklistTemporaryEntries, warningConsumer);
     }
 
     boolean isAuthServer(RegisteredServer server) {

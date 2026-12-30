@@ -49,6 +49,33 @@ public final class ProtectionSettings implements SettingsHolder {
     public static final Property<List<String>> COUNTRIES_BLACKLIST =
         newListProperty("Protection.countriesBlacklist", "A1");
 
+    @Comment({"IP access control is independent of Protection.enableProtection.",
+        "Enable the IP whitelist. When enabled, only matching addresses may connect."})
+    public static final Property<Boolean> IP_WHITELIST_ENABLED =
+        newProperty("Protection.ipAccessControl.whitelist.enabled", false);
+
+    @Comment({"IP addresses or CIDR networks allowed to connect when the IP whitelist is enabled.",
+        "Supports IPv4 and IPv6. Entries must be numeric; hostnames are not resolved."})
+    public static final Property<List<String>> IP_WHITELIST_ENTRIES =
+        newListProperty("Protection.ipAccessControl.whitelist.entries");
+
+    @Comment({"IP addresses or CIDR networks denied at login.",
+        "The blacklist takes precedence over the whitelist.",
+        "Supports IPv4 and IPv6. Entries must be numeric; hostnames are not resolved."})
+    public static final Property<List<String>> IP_BLACKLIST_ENTRIES =
+        newListProperty("Protection.ipAccessControl.blacklist.entries");
+
+    @Comment({"Temporary blacklist entries in the format address|expiry|reason.",
+        "Expiry must be an ISO-8601 UTC instant, e.g. 2027-01-01T00:00:00Z. Reason is optional."})
+    public static final Property<List<String>> IP_BLACKLIST_TEMPORARY_ENTRIES =
+        newListProperty("Protection.ipAccessControl.blacklist.temporaryEntries");
+
+    @Comment({"Paper/Purpur/Folia native whitelist integration: COMBINED requires both whitelists;",
+        "REPLACE overrides only the native whitelist denial when the IP whitelist is enabled.",
+        "At least one valid entry is required; otherwise the native whitelist stays active."})
+    public static final Property<String> PAPER_WHITELIST_MODE =
+        newProperty("Protection.ipAccessControl.paperWhitelistMode", "COMBINED");
+
     @Comment("Do we need to enable automatic antibot system?")
     public static final Property<Boolean> ENABLE_ANTIBOT =
         newProperty("Protection.enableAntiBot", true);

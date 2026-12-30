@@ -148,7 +148,10 @@ public enum AdminPermission implements PermissionNode {
     /**
      * Administrator command to disable premium mode for a player.
      */
-    SET_FREEMIUM("authme.admin.setfreemium");
+    SET_FREEMIUM("authme.admin.setfreemium"),
+
+    /** Administrator command to manage IP access-control lists. */
+    IP_ACCESS("authme.admin.ipaccess");
 
     /**
      * The permission node.

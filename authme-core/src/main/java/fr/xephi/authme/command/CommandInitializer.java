@@ -11,6 +11,7 @@ import fr.xephi.authme.command.executable.authme.FirstSpawnCommand;
 import fr.xephi.authme.command.executable.authme.ForceLoginCommand;
 import fr.xephi.authme.command.executable.authme.GetEmailCommand;
 import fr.xephi.authme.command.executable.authme.GetIpCommand;
+import fr.xephi.authme.command.executable.authme.IpAccessCommand;
 import fr.xephi.authme.command.executable.authme.LastLoginCommand;
 import fr.xephi.authme.command.executable.authme.PurgeBannedPlayersCommand;
 import fr.xephi.authme.command.executable.authme.PurgeCommand;
@@ -113,6 +114,7 @@ public class CommandInitializer {
             .permission(PlayerPermission.LOGOUT)
             .executableCommand(LogoutCommand.class)
             .register();
+
 
         // Register the base register command
         CommandDescription registerBase = CommandDescription.builder()
@@ -305,6 +307,19 @@ public class CommandInitializer {
             .withArgument("email", "Player email", MANDATORY)
             .permission(AdminPermission.CHANGE_EMAIL)
             .executableCommand(SetEmailCommand.class)
+            .register();
+
+        // Register the IP whitelist and blacklist management command
+        CommandDescription.builder()
+            .parent(authmeBase)
+            .labels("ipaccess", "ipacl")
+            .description("Manage IP whitelist and blacklist")
+            .detailedDescription("Manage IP access-control entries and toggle whitelist enforcement.")
+            .withArgument("action", "add, remove, list, enable, or disable", MANDATORY)
+            .withArgument("list", "whitelist or blacklist", MANDATORY)
+            .withArgument("address", "IP address or CIDR range", OPTIONAL)
+            .permission(AdminPermission.IP_ACCESS)
+            .executableCommand(IpAccessCommand.class)
             .register();
 
         // Register the getip command

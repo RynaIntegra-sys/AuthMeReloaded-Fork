@@ -8,6 +8,7 @@ import fr.xephi.authme.ConsoleLogger;
 import fr.xephi.authme.datasource.DataSource;
 import fr.xephi.authme.initialization.Reloadable;
 import fr.xephi.authme.output.ConsoleLoggerFactory;
+import fr.xephi.authme.premium.ipaccess.IpAccessControl;
 import fr.xephi.authme.message.MessageKey;
 import fr.xephi.authme.permission.PermissionsManager;
 import fr.xephi.authme.permission.PlayerStatePermission;
@@ -24,6 +25,7 @@ import org.bukkit.entity.Player;
 import javax.annotation.PostConstruct;
 import javax.inject.Inject;
 import java.net.InetAddress;
+import java.time.Instant;
 import java.net.InetSocketAddress;
 import java.util.Collection;
 import java.util.List;
@@ -51,6 +53,8 @@ public class ValidationService implements Reloadable {
 
     private Pattern passwordRegex;
     private Multimap<String, String> restrictedNames;
+    private volatile IpAccessControl ipAccessControl;
+    private volatile boolean paperWhitelistReplacementEnabled;
 
     ValidationService() {
     }
@@ -62,6 +66,23 @@ public class ValidationService implements Reloadable {
         restrictedNames = settings.getProperty(RestrictionSettings.ENABLE_RESTRICTED_USERS)
             ? loadNameRestrictions(settings.getProperty(RestrictionSettings.RESTRICTED_USERS))
             : HashMultimap.create();
+        ipAccessControl = IpAccessControl.create(
+            settings.getProperty(ProtectionSettings.IP_WHITELIST_ENABLED),
+            settings.getProperty(ProtectionSettings.IP_WHITELIST_ENTRIES),
+            settings.getProperty(ProtectionSettings.IP_BLACKLIST_ENTRIES),
+            settings.getProperty(ProtectionSettings.IP_BLACKLIST_TEMPORARY_ENTRIES),
+            logger::warning);
+        String paperWhitelistMode = settings.getProperty(ProtectionSettings.PAPER_WHITELIST_MODE);
+        boolean replacementRequested = "REPLACE".equalsIgnoreCase(paperWhitelistMode);
+        paperWhitelistReplacementEnabled = replacementRequested
+            && ipAccessControl.isWhitelistEnabled() && ipAccessControl.hasWhitelistEntries();
+        if (!replacementRequested && !"COMBINED".equalsIgnoreCase(paperWhitelistMode)) {
+            logger.warning("Invalid Protection.ipAccessControl.paperWhitelistMode value '" + paperWhitelistMode
+                + "'; using COMBINED");
+        } else if (replacementRequested && !paperWhitelistReplacementEnabled) {
+            logger.warning("Paper whitelist mode REPLACE requires an enabled IP whitelist with at least one valid "
+                + "entry; keeping the native Paper whitelist active to avoid unintentionally allowing all IPs.");
+        }
     }
 
     /**
@@ -113,6 +134,25 @@ public class ValidationService implements Reloadable {
     public boolean isEmailFreeForRegistration(String email, CommandSender sender) {
         return permissionsManager.hasPermission(sender, PlayerStatePermission.ALLOW_MULTIPLE_ACCOUNTS)
             || dataSource.countAuthsByEmail(email) < settings.getProperty(EmailSettings.MAX_REG_PER_EMAIL);
+    }
+
+    /**
+     * Checks whether the connecting IP address is admitted by the configured IP whitelist and blacklist.
+     *
+     * @param address the connecting IP address
+     * @return the access decision
+     */
+    public IpAccessControl.Decision isIpAdmitted(InetAddress address) {
+        return ipAccessControl.check(address, Instant.now());
+    }
+
+    /**
+     * Returns whether Paper's native player whitelist should be replaced by AuthMe's IP access policy.
+     *
+     * @return true when the configured Paper whitelist mode is REPLACE
+     */
+    public boolean shouldReplacePaperWhitelist() {
+        return paperWhitelistReplacementEnabled;
     }
 
     /**

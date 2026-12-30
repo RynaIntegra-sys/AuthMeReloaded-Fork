@@ -2,10 +2,13 @@ package fr.xephi.authme.bungee;
 
 import ch.jalu.configme.SettingsManager;
 import fr.xephi.authme.bungee.config.BungeeConfigProperties;
+import fr.xephi.authme.premium.ipaccess.IpAccessControl;
 import net.md_5.bungee.api.config.ServerInfo;
 
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.function.Consumer;
 import java.util.Locale;
 import java.util.Set;
 
@@ -24,6 +27,10 @@ final class BungeeProxyConfiguration {
     private final String loginServer;
     private final String sharedSecret;
     private final boolean keepOfflineUuidCompatibility;
+    private final boolean ipWhitelistEnabled;
+    private final List<String> ipWhitelistEntries;
+    private final List<String> ipBlacklistEntries;
+    private final List<String> ipBlacklistTemporaryEntries;
 
     BungeeProxyConfiguration(Set<String> authServers, boolean allServersAreAuthServers,
                              boolean commandsRequireAuth, Set<String> commandWhitelist,
@@ -32,6 +39,20 @@ final class BungeeProxyConfiguration {
                              boolean sendOnLogoutEnabled, String sendOnLogoutTarget,
                              String loginServer, String sharedSecret,
                              boolean keepOfflineUuidCompatibility) {
+        this(authServers, allServersAreAuthServers, commandsRequireAuth, commandWhitelist, chatRequiresAuth,
+            serverSwitchRequiresAuth, serverSwitchKickMessage, autoLoginEnabled, sendOnLogoutEnabled,
+            sendOnLogoutTarget, loginServer, sharedSecret, keepOfflineUuidCompatibility,
+            false, List.of(), List.of(), List.of());
+    }
+
+    BungeeProxyConfiguration(Set<String> authServers, boolean allServersAreAuthServers,
+                             boolean commandsRequireAuth, Set<String> commandWhitelist,
+                             boolean chatRequiresAuth, boolean serverSwitchRequiresAuth,
+                             String serverSwitchKickMessage, boolean autoLoginEnabled,
+                             boolean sendOnLogoutEnabled, String sendOnLogoutTarget,
+                             String loginServer, String sharedSecret, boolean keepOfflineUuidCompatibility,
+                             boolean ipWhitelistEnabled, List<String> ipWhitelistEntries,
+                             List<String> ipBlacklistEntries, List<String> ipBlacklistTemporaryEntries) {
         this.authServers = authServers;
         this.allServersAreAuthServers = allServersAreAuthServers;
         this.commandsRequireAuth = commandsRequireAuth;
@@ -45,6 +66,10 @@ final class BungeeProxyConfiguration {
         this.loginServer = normalizeServerName(loginServer);
         this.sharedSecret = sharedSecret;
         this.keepOfflineUuidCompatibility = keepOfflineUuidCompatibility;
+        this.ipWhitelistEnabled = ipWhitelistEnabled;
+        this.ipWhitelistEntries = List.copyOf(ipWhitelistEntries);
+        this.ipBlacklistEntries = List.copyOf(ipBlacklistEntries);
+        this.ipBlacklistTemporaryEntries = List.copyOf(ipBlacklistTemporaryEntries);
     }
 
     static BungeeProxyConfiguration from(SettingsManager settingsManager) {
@@ -61,7 +86,11 @@ final class BungeeProxyConfiguration {
             settingsManager.getProperty(BungeeConfigProperties.SEND_ON_LOGOUT_TARGET),
             settingsManager.getProperty(BungeeConfigProperties.LOGIN_SERVER),
             settingsManager.getProperty(BungeeConfigProperties.PROXY_SHARED_SECRET),
-            settingsManager.getProperty(BungeeConfigProperties.PREMIUM_KEEP_OFFLINE_UUID_COMPATIBILITY));
+            settingsManager.getProperty(BungeeConfigProperties.PREMIUM_KEEP_OFFLINE_UUID_COMPATIBILITY),
+            settingsManager.getProperty(BungeeConfigProperties.IP_WHITELIST_ENABLED),
+            settingsManager.getProperty(BungeeConfigProperties.IP_WHITELIST_ENTRIES),
+            settingsManager.getProperty(BungeeConfigProperties.IP_BLACKLIST_ENTRIES),
+            settingsManager.getProperty(BungeeConfigProperties.IP_BLACKLIST_TEMPORARY_ENTRIES));
     }
 
     Set<String> authServers() {
@@ -110,6 +139,11 @@ final class BungeeProxyConfiguration {
 
     boolean keepOfflineUuidCompatibility() {
         return keepOfflineUuidCompatibility;
+    }
+
+    IpAccessControl createIpAccessControl(Consumer<String> warningConsumer) {
+        return IpAccessControl.create(ipWhitelistEnabled, ipWhitelistEntries, ipBlacklistEntries,
+            ipBlacklistTemporaryEntries, warningConsumer);
     }
 
     boolean isAuthServer(ServerInfo serverInfo) {

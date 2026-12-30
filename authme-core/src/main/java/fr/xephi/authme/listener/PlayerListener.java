@@ -14,6 +14,7 @@ import fr.xephi.authme.platform.ChatAdapter;
 import fr.xephi.authme.platform.TeleportAdapter;
 import fr.xephi.authme.process.Management;
 import fr.xephi.authme.service.BukkitService;
+import fr.xephi.authme.service.IpHistoryTracker;
 import fr.xephi.authme.service.JoinMessageService;
 import fr.xephi.authme.service.TeleportationService;
 import fr.xephi.authme.service.ValidationService;
@@ -99,6 +100,8 @@ public class PlayerListener implements Listener {
     @Inject
     private JoinMessageService joinMessageService;
     @Inject
+    private IpHistoryTracker ipHistoryTracker;
+    @Inject
     private PermissionsManager permissionsManager;
     @Inject
     private QuickCommandsProtectionManager quickCommandsProtectionManager;
@@ -123,6 +126,13 @@ public class PlayerListener implements Listener {
         if (event.getAddress() == null) {
             event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
                 messages.retrieveSingle(name, MessageKey.KICK_UNRESOLVED_HOSTNAME));
+            return;
+        }
+
+        fr.xephi.authme.premium.ipaccess.IpAccessControl.Decision ipDecision =
+            validationService.isIpAdmitted(event.getAddress());
+        if (!ipDecision.allowed()) {
+            event.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, ipDecision.reason());
             return;
         }
 
@@ -181,6 +191,7 @@ public class PlayerListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerJoinLowest(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        ipHistoryTracker.recordJoin(player);
         playerCache.removePlayer(player.getName());
         if (!validationService.isUnrestricted(player.getName())) {
             limboService.revokeOperatorOnJoin(player);
@@ -241,6 +252,7 @@ public class PlayerListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
+        ipHistoryTracker.recordLeave(player);
 
         // Note: quit message can be null, despite api documentation says not
         if (settings.getProperty(RegistrationSettings.REMOVE_LEAVE_MESSAGE)) {

@@ -209,6 +209,34 @@ chatRequiresAuth: true
 
 ---
 
+### IP blacklist and whitelist — ipAccessControl
+
+The proxy checks the connecting client's socket IP during pre-login, before the player reaches a backend. This is the recommended enforcement point for networks behind BungeeCord or Velocity.
+
+    ipAccessControl:
+      whitelist:
+        enabled: false
+        entries:
+          - "192.0.2.0/24"
+          - "2001:db8::/32"
+      blacklist:
+        entries:
+          - "203.0.113.25"
+          - "198.51.100.0/24"
+        temporaryEntries:
+          - "192.0.2.50|2027-01-01T00:00:00Z|Repeated login abuse"
+
+- Supports IPv4, IPv6, and CIDR networks.
+- The whitelist is disabled by default. When enabled, only matching addresses are admitted.
+- The blacklist always takes precedence over the whitelist.
+- Temporary entries expire automatically. Their format is address|expiry|reason; expiry must be an ISO-8601 UTC instant and the reason is optional.
+- Invalid entries are ignored with a warning. Hostnames are not resolved.
+- The BungeeCord and Velocity configuration files are independent. Keep their lists aligned if you run multiple proxies.
+
+The backend AuthMe plugin has equivalent settings under Protection.ipAccessControl. Those backend settings are also independent of the proxy config. On proxied networks, enforce the policy at the proxy; only enable backend rules when the backend receives the real client address through secure forwarding. Keep backend ports inaccessible directly and use the proxy's supported forwarding mode to prevent address spoofing.
+
+---
+
 ### Premium UUID compatibility — `premium.keepOfflineUuidCompatibility`
 
 Controls how the AuthMe proxy plugins expose **premium** players to backend servers.

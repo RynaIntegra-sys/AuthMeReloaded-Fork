@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE! Do not edit this directly -->
-<!-- File auto-generated on Tue Dec 22 01:20:43 CET 2026. See authme-tools/src/test/java/tools/docs/config/config.tpl.md -->
+<!-- File auto-generated on Wed Dec 30 04:49:41 UTC 2026. See authme-tools/src/test/java/tools/docs/config/config.tpl.md -->
 
 ## AuthMe Configuration
 The first time you run AuthMe it will create a config.yml file in the plugins/AuthMe folder,
@@ -509,6 +509,26 @@ Protection:
     # PLEASE USE QUOTES!
     countriesBlacklist: 
     - A1
+    ipAccessControl:
+        whitelist:
+            # IP access control is independent of Protection.enableProtection.
+            # Enable the IP whitelist. When enabled, only matching addresses may connect.
+            enabled: false
+            # IP addresses or CIDR networks allowed to connect when the IP whitelist is enabled.
+            # Supports IPv4 and IPv6. Entries must be numeric; hostnames are not resolved.
+            entries: []
+        blacklist:
+            # IP addresses or CIDR networks denied at login.
+            # The blacklist takes precedence over the whitelist.
+            # Supports IPv4 and IPv6. Entries must be numeric; hostnames are not resolved.
+            entries: []
+            # Temporary blacklist entries in the format address|expiry|reason.
+            # Expiry must be an ISO-8601 UTC instant, e.g. 2027-01-01T00:00:00Z. Reason is optional.
+            temporaryEntries: []
+        # Paper/Purpur/Folia native whitelist integration: COMBINED requires both whitelists;
+        # REPLACE overrides only the native whitelist denial when the IP whitelist is enabled.
+        # At least one valid entry is required; otherwise the native whitelist stays active.
+        paperWhitelistMode: COMBINED
     # Do we need to enable automatic antibot system?
     enableAntiBot: true
     # The interval in seconds
@@ -649,9 +669,27 @@ BackupSystem:
 
 ```
 
+
+### Managing IP access lists in-game or from the console
+
+Operators can manage the backend IP lists without editing `config.yml`:
+
+- `/authme ipaccess add whitelist <IP-or-CIDR>` — add an allowed address or network.
+- `/authme ipaccess remove whitelist <IP-or-CIDR>` — remove an allowed address or network.
+- `/authme ipaccess list whitelist` — show the whitelist and whether it is enabled.
+- `/authme ipaccess enable whitelist` — enable whitelist enforcement.
+- `/authme ipaccess disable whitelist` — disable whitelist enforcement.
+- `/authme ipaccess add blacklist <IP-or-CIDR>` — block an address or network.
+- `/authme ipaccess remove blacklist <IP-or-CIDR>` — remove a blacklist entry.
+- `/authme ipaccess list blacklist` — show blacklist entries.
+
+The command is also available as `/authme ipacl` and requires `authme.admin.ipaccess` (granted to operators by default). Changes are saved to the backend `config.yml` and applied immediately. Entries accept numeric IPv4/IPv6 addresses and CIDR ranges; hostnames are not accepted. Blacklist entries take precedence over whitelist entries.
+
+These commands manage the backend AuthMe configuration. BungeeCord and Velocity have separate proxy configuration files and are not changed by the backend command.
+
 To change settings on a running server, save your changes to config.yml and use
 `/authme reload`.
 
 ---
 
-This page was automatically generated on the [AuthMe/AuthMeReloaded repository](https://github.com/AuthMe/AuthMeReloaded/tree/master/docs/) on Tue Dec 22 01:20:43 CET 2026
+This page was automatically generated on the [AuthMe/AuthMeReloaded repository](https://github.com/AuthMe/AuthMeReloaded/tree/master/docs/) on Wed Dec 30 04:49:41 UTC 2026
