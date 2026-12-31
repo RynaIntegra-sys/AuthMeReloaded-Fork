@@ -66,5 +66,5 @@ done
 cd "$ROOT_DIR"
 # 1.67.0 added the configuration-phase client-settings packet required by
 # modern Paper servers; 1.68.0 includes that fix and supports 1.21.11.
-npm install --no-save --no-package-lock minecraft-protocol@1.68.0
+npm install --no-save --no-package-lock minecraft-protocol@1.68.0 prismarine-nbt@2.10.0
 node scripts/test-player-authentication.mjs

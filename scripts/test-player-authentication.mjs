@@ -1,4 +1,5 @@
 import mc from 'minecraft-protocol';
+import nbt from 'prismarine-nbt';
 
 const host = process.env.MC_HOST ?? '127.0.0.1';
 const port = Number(process.env.MC_PORT ?? 25565);
@@ -14,54 +15,92 @@ function flatten(value) {
     (Array.isArray(value.extra) ? value.extra.map(flatten).join('') : '');
 }
 
-function connect() {
+function createDialogResponse(fields) {
+  return nbt.comp(Object.fromEntries(
+    Object.entries(fields).map(([key, value]) => [key, nbt.string(value)])));
+}
+
+function connect(dialogResponse) {
   return new Promise((resolve, reject) => {
     const client = mc.createClient({ host, port, username, auth: 'offline', version: '1.21.11' });
-    const messages = [];
-    const packetTrace = [];
+    const session = {
+      client,
+      messages: [],
+      packetTrace: [],
+      joined: false,
+      responseSent: false,
+      disconnectReason: null
+    };
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(session);
+    };
+    const fail = error => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(error);
+    };
+    let settled = false;
+    const timer = setTimeout(() => {
+      client.end('test timeout');
+      fail(new Error('Timed out waiting for the Minecraft client to complete the dialog/login flow at ' +
+        host + ':' + port + '. Packet trace: ' + session.packetTrace.join(', ')));
+    }, timeoutMs);
+
     client.on('packet', (data, metadata) => {
       const detail = metadata.name === 'show_dialog' ? ':' + JSON.stringify(data).slice(0, 3000) : '';
-      packetTrace.push('<-' + metadata.state + '.' + metadata.name + detail);
+      session.packetTrace.push('<-' + metadata.state + '.' + metadata.name + detail);
+
+      if (metadata.name === 'disconnect') {
+        try {
+          session.disconnectReason = flatten(nbt.simplify(data.reason)) || JSON.stringify(data.reason);
+        } catch {
+          session.disconnectReason = String(data.reason ?? 'server disconnected');
+        }
+      }
+
+      // AuthMe's pre-join registration/login UI is a Minecraft dialog, not a
+      // chat prompt. Submit the same fields a player enters in the dialog so
+      // the server can finish the configuration phase.
+      if (metadata.name === 'show_dialog' && !session.responseSent) {
+        session.responseSent = true;
+        session.packetTrace.push('->configuration.custom_click_action(' + dialogResponse.id + ')');
+        client.write('custom_click_action', {
+          id: dialogResponse.id,
+          nbt: createDialogResponse(dialogResponse.fields)
+        });
+      }
     });
-    const writePacket = client.write.bind(client);
-    client.write = (name, params) => {
-      packetTrace.push('->' + client.state + '.' + name);
-      return writePacket(name, params);
-    };
+
     const onMessage = packet => {
       try {
         const value = typeof packet.content === 'string' ? JSON.parse(packet.content) : packet.content;
         const message = flatten(value);
-        if (message) messages.push(message);
+        if (message) session.messages.push(message);
       } catch {
-        if (typeof packet.content === 'string') messages.push(packet.content);
+        if (typeof packet.content === 'string') session.messages.push(packet.content);
       }
     };
     client.on('systemChat', onMessage);
     client.on('playerChat', packet => {
-      if (packet.plainMessage) messages.push(packet.plainMessage);
-      else if (packet.message) messages.push(packet.message);
+      if (packet.plainMessage) session.messages.push(packet.plainMessage);
+      else if (packet.message) session.messages.push(packet.message);
     });
-    let ready = false;
-    const timer = setTimeout(() => {
-      client.end('test timeout');
-      reject(new Error('Timed out waiting for the Minecraft client to finish login/configuration at ' + host + ':' + port +
-        '. Packet trace: ' + packetTrace.join(', ')));
-    }, timeoutMs);
-    // minecraft-protocol emits `success` for the login-success packet and
-    // `playerJoin` only after the configuration phase is complete. Waiting
-    // for `login` here is incorrect: that event is not emitted by clients.
     client.once('playerJoin', () => {
-      ready = true;
-      clearTimeout(timer);
-      resolve({ client, messages });
+      session.joined = true;
+      finish();
     });
-    client.once('error', error => { clearTimeout(timer); reject(error); });
+    client.once('error', fail);
     client.once('end', reason => {
-      if (!ready) {
-        clearTimeout(timer);
-        reject(new Error('Minecraft connection closed before login completed: ' + String(reason ?? 'no reason') +
-          '. Packet trace: ' + packetTrace.join(', ')));
+      if (session.responseSent) {
+        session.disconnectReason ??= String(reason ?? 'connection closed');
+        finish();
+      } else {
+        fail(new Error('Minecraft connection closed before AuthMe displayed its dialog: ' +
+          String(reason ?? 'no reason') + '. Packet trace: ' + session.packetTrace.join(', ')));
       }
     });
   });
@@ -77,39 +116,53 @@ async function waitFor(messages, pattern, label) {
   throw new Error('Did not receive ' + label + '. Messages: ' + messages.join(' | '));
 }
 
-async function command(client, messages, value, pattern, label) {
-  const start = messages.length;
-  client.chat(value);
+async function waitForDisconnect(session, label) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const found = messages.slice(start).find(message => pattern.test(message));
-    if (found) return found;
-    await sleep(200);
+    if (session.disconnectReason) return session.disconnectReason;
+    await sleep(100);
   }
-  throw new Error('Command ' + value + ' did not produce ' + label +
-    '. Messages: ' + messages.slice(start).join(' | '));
+  throw new Error('Expected the server to disconnect the client after ' + label +
+    ', but it remained connected. Messages: ' + session.messages.join(' | '));
 }
 
-let first;
+let registration;
 try {
-  first = await connect();
-  await waitFor(first.messages, /register.*password|please.*register/i, 'registration prompt');
-  await command(first.client, first.messages, '/register ' + password + ' ' + password,
-    /successfully registered/i, 'registration success');
-  first.client.end('registration complete');
+  registration = await connect({
+    id: 'authme:prejoin-register/submit',
+    fields: { password, confirm: password }
+  });
+  if (!registration.joined) {
+    throw new Error('Registration dialog was submitted but the client did not join: ' + registration.disconnectReason);
+  }
+  await waitFor(registration.messages, /successfully registered/i, 'registration success');
+  registration.client.end('registration complete');
   await sleep(1500);
 
-  const second = await connect();
+  const rejectedLogin = await connect({
+    id: 'authme:prejoin-login/submit',
+    fields: { password: 'incorrect-e2e-password' }
+  });
+  const rejection = rejectedLogin.disconnectReason ?? await waitForDisconnect(rejectedLogin, 'incorrect password');
+  if (!/wrong password/i.test(rejection)) {
+    throw new Error('Incorrect password was not rejected with the expected message. Server response: ' + rejection);
+  }
+  rejectedLogin.client.end('incorrect password rejected');
+  await sleep(1000);
+
+  const successfulLogin = await connect({
+    id: 'authme:prejoin-login/submit',
+    fields: { password }
+  });
   try {
-    await waitFor(second.messages, /login.*password|please.*login/i, 'login prompt');
-    await command(second.client, second.messages, '/login incorrect-e2e-password',
-      /wrong password/i, 'wrong-password rejection');
-    await command(second.client, second.messages, '/login ' + password,
-      /successful login/i, 'successful login');
+    if (!successfulLogin.joined) {
+      throw new Error('Correct password was rejected: ' + successfulLogin.disconnectReason);
+    }
+    await waitFor(successfulLogin.messages, /successful login/i, 'successful login');
     console.log('PASS: real protocol client registered, rejected an incorrect password, and logged in');
   } finally {
-    second.client.end('test complete');
+    successfulLogin.client.end('test complete');
   }
 } finally {
-  if (first) first.client.end('test cleanup');
+  if (registration) registration.client.end('test cleanup');
 }
