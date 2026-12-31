@@ -10,7 +10,6 @@ PLATFORM="$1"
 PLUGIN_JAR="$(realpath "$2")"
 SERVER_VERSION="${SERVER_VERSION:-1.21.11}"
 SERVER_JAR="${SERVER_JAR:-}"
-if [[ -n "$SERVER_JAR" ]]; then SERVER_JAR="$(realpath "$SERVER_JAR")"; fi
 TIMEOUT_SECONDS="${STARTUP_TIMEOUT_SECONDS:-300}"
 WORK_DIR="$(mktemp -d)"
 CONTAINER_NAME="authme-live-${PLATFORM}-$$"
@@ -52,6 +51,7 @@ case "$PLATFORM" in
       echo "Set SERVER_JAR to the Spigot server JAR built by BuildTools" >&2
       exit 1
     }
+    SERVER_JAR="$(realpath "$SERVER_JAR")"
     mkdir -p "$WORK_DIR/plugins"
     cp "$PLUGIN_JAR" "$WORK_DIR/plugins/AuthMe.jar"
     printf 'eula=true\n' > "$WORK_DIR/eula.txt"
