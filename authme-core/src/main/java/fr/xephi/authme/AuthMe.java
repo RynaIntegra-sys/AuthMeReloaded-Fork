@@ -28,6 +28,7 @@ import fr.xephi.authme.settings.properties.SecuritySettings;
 import fr.xephi.authme.task.CleanupTask;
 import fr.xephi.authme.task.purge.PurgeService;
 import fr.xephi.authme.util.ExceptionUtils;
+import fr.xephi.authme.util.FilePermissions;
 import org.bukkit.Server;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -214,8 +215,17 @@ public class AuthMe extends JavaPlugin {
      * Initialize the plugin and all the services.
      */
     private void initialize(PlatformAdapter platformAdapter) {
-        // Create plugin folder
-        getDataFolder().mkdir();
+        // Create and protect the plugin folder. It contains database credentials, proxy secrets,
+        // password hashes, TOTP keys, and other private account data.
+        if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
+            throw new IllegalStateException("Could not create AuthMe data folder");
+        }
+        if (!getDataFolder().isDirectory()) {
+            throw new IllegalStateException("AuthMe data folder path is not a directory");
+        }
+        if (!FilePermissions.restrictOwnerOnly(getDataFolder(), true)) {
+            logger.warning("Could not restrict AuthMe data folder permissions; protect it from other local users");
+        }
 
         // Create injector, provide elements from the Bukkit environment and register providers
         injector = new InjectorBuilder()

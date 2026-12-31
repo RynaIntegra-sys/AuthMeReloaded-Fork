@@ -2,9 +2,11 @@ package fr.xephi.authme.premium;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.Reader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,6 +21,7 @@ public class MojangSessionClient {
 
     private static final String HAS_JOINED_URL = "https://sessionserver.mojang.com/session/minecraft/hasJoined";
     private static final Pattern UUID_PATTERN = Pattern.compile("\"id\"\\s*:\\s*\"([0-9a-fA-F]{32})\"");
+    private static final int MAX_RESPONSE_CHARS = 64 * 1024;
 
     private final Consumer<String> warningLogger;
 
@@ -34,12 +37,15 @@ public class MojangSessionClient {
      * @return the Mojang UUID on a valid session, or empty on any failure
      */
     public Optional<UUID> hasJoined(String username, String serverId) {
+        HttpURLConnection connection = null;
         try {
-            HttpURLConnection connection = (HttpURLConnection)
-                new URL(HAS_JOINED_URL + "?username=" + username + "&serverId=" + serverId).openConnection();
+            String query = "?username=" + URLEncoder.encode(username, StandardCharsets.UTF_8)
+                + "&serverId=" + URLEncoder.encode(serverId, StandardCharsets.UTF_8);
+            connection = (HttpURLConnection) new URL(HAS_JOINED_URL + query).openConnection();
             connection.setRequestMethod("GET");
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(5000);
+            connection.setUseCaches(false);
             int code = connection.getResponseCode();
             if (code == HttpURLConnection.HTTP_NO_CONTENT || code == HttpURLConnection.HTTP_NOT_FOUND) {
                 return Optional.empty();
@@ -48,10 +54,19 @@ public class MojangSessionClient {
                 warningLogger.accept("Mojang hasJoined returned " + code + " for '" + username + "'");
                 return Optional.empty();
             }
-            return parseUuid(readBody(connection), username);
+            if (connection.getContentLengthLong() > MAX_RESPONSE_CHARS) {
+                throw new IOException("Mojang session response exceeds the allowed size limit");
+            }
+            try (Reader reader = new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8)) {
+                return parseUuid(readBody(reader), username);
+            }
         } catch (IOException e) {
             warningLogger.accept("Failed to contact Mojang session server for '" + username + "': " + e.getMessage());
             return Optional.empty();
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
         }
     }
 
@@ -71,14 +86,15 @@ public class MojangSessionClient {
         }
     }
 
-    private static String readBody(HttpURLConnection connection) throws IOException {
+    static String readBody(Reader reader) throws IOException {
         StringBuilder builder = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(
-            new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                builder.append(line);
+        char[] buffer = new char[2048];
+        int read;
+        while ((read = reader.read(buffer)) != -1) {
+            if (read > MAX_RESPONSE_CHARS - builder.length()) {
+                throw new IOException("Mojang session response exceeds the allowed size limit");
             }
+            builder.append(buffer, 0, read);
         }
         return builder.toString();
     }

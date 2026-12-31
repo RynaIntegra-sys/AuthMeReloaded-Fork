@@ -1,8 +1,6 @@
 package fr.xephi.authme.security.crypts;
 
-import com.google.common.escape.Escaper;
 import com.google.common.io.BaseEncoding;
-import com.google.common.net.UrlEscapers;
 import com.google.common.primitives.Ints;
 import fr.xephi.authme.ConsoleLogger;
 import fr.xephi.authme.output.ConsoleLoggerFactory;
@@ -17,6 +15,8 @@ import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Calendar;
 import java.util.concurrent.TimeUnit;
 
@@ -46,12 +46,18 @@ public class TwoFactor extends UnsaltedMethod {
      * @param secret the TOTP secret
      * @return URL leading to a QR code
      */
+    public static String getOtpAuthUri(String user, String host, String secret) {
+        String label = URLEncoder.encode(user + "@" + host, StandardCharsets.UTF_8).replace("+", "%20");
+        String issuer = URLEncoder.encode(host, StandardCharsets.UTF_8).replace("+", "%20");
+        return "otpauth://totp/" + label + "?secret=" + secret + "&issuer=" + issuer;
+    }
+
+    /**
+     * @deprecated Use {@link #getOtpAuthUri(String, String, String)}. No third-party QR service is used.
+     */
+    @Deprecated
     public static String getQrBarcodeUrl(String user, String host, String secret) {
-        String format = "https://www.google.com/chart?chs=130x130&chld=M%%7C0&cht=qr&chl="
-                + "otpauth://totp/"
-                + "%s@%s%%3Fsecret%%3D%s";
-        Escaper urlEscaper = UrlEscapers.urlFragmentEscaper();
-        return String.format(format, urlEscaper.escape(user), urlEscaper.escape(host), secret);
+        return getOtpAuthUri(user, host, secret);
     }
 
     @Override

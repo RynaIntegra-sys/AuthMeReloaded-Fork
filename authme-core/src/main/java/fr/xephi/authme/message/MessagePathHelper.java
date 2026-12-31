@@ -28,7 +28,7 @@ public final class MessagePathHelper {
      * @return local path to the messages file of the given language
      */
     public static String createMessageFilePath(String languageCode) {
-        return "messages/messages_" + languageCode + ".yml";
+        return "messages/messages_" + safeLanguageCode(languageCode) + ".yml";
     }
 
     /**
@@ -38,7 +38,21 @@ public final class MessagePathHelper {
      * @return local path to the help messages file of the given language
      */
     public static String createHelpMessageFilePath(String languageCode) {
-        return "messages/help_" + languageCode + ".yml";
+        return "messages/help_" + safeLanguageCode(languageCode) + ".yml";
+    }
+
+    /**
+     * Checks whether a language code is safe to use as a message-file name.
+     *
+     * @param languageCode the candidate language code
+     * @return true if it consists of two to four lowercase ASCII letters
+     */
+    public static boolean isValidLanguageCode(String languageCode) {
+        return languageCode != null && languageCode.matches("[a-z]{2,4}");
+    }
+
+    private static String safeLanguageCode(String languageCode) {
+        return isValidLanguageCode(languageCode) ? languageCode : DEFAULT_LANGUAGE;
     }
 
     /**

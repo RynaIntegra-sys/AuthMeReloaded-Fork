@@ -16,6 +16,13 @@ softdepend:
     - EssentialsSpawn
     - packetevents
 libraries:
+  - com.sun.mail:jakarta.mail:${dependencies.jakarta-mail.version}
+  - org.apache.httpcomponents:httpclient:${dependencies.httpclient.version}
+  - org.apache.httpcomponents:httpcore:${dependencies.httpcore.version}
+  - commons-codec:commons-codec:${dependencies.commons-codec.version}
+  - com.fasterxml.jackson.core:jackson-core:${dependencies.jackson.version}
+  - com.fasterxml.jackson.core:jackson-databind:${dependencies.jackson.version}
+  - com.fasterxml.jackson.datatype:jackson-datatype-jsr310:${dependencies.jackson.version}
   - ch.jalu:injector:${dependencies.injector.version}
   - net.ricecode:string-similarity:${dependencies.string-similarity.version}
   - com.maxmind.geoip2:geoip2:${dependencies.geoip2.version}

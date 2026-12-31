@@ -185,7 +185,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Il tuo codice segreto è: &f%code%%nl%&2Puoi anche scannerizzare il codice QR da qui: &f%url'
+    code_created: '&2Inserisci manualmente il codice segreto %code nella tua app di autenticazione. URI di configurazione: %url'
     confirmation_required: 'Per favore conferma il tuo codice con: /2fa confirm <codice>'
     code_required: 'Per favore inserisci il tuo codice per l''autenticazione a 2 fattori con: /2fa code <codice>'
     already_enabled: 'Hai già abilitato l''autenticazione a 2 fattori!'

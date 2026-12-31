@@ -2,6 +2,8 @@ package fr.xephi.authme.initialization;
 
 import fr.xephi.authme.ConsoleLogger;
 import fr.xephi.authme.data.auth.PlayerCache;
+import fr.xephi.authme.data.auth.PlayerAuth;
+import fr.xephi.authme.datasource.AbstractSqlDataSource;
 import fr.xephi.authme.datasource.CacheDataSource;
 import fr.xephi.authme.datasource.DataSource;
 import fr.xephi.authme.datasource.DataSourceType;
@@ -14,10 +16,12 @@ import fr.xephi.authme.output.ConsoleLoggerFactory;
 import fr.xephi.authme.service.BukkitService;
 import fr.xephi.authme.settings.Settings;
 import fr.xephi.authme.settings.properties.DatabaseSettings;
+import fr.xephi.authme.security.totp.TotpSecretEncryption;
 
 import javax.inject.Inject;
 import javax.inject.Provider;
 import java.io.File;
+import java.io.IOException;
 import java.sql.SQLException;
 
 /**
@@ -62,6 +66,12 @@ public class DataSourceProvider implements Provider<DataSource> {
      */
     private DataSource createDataSource() throws SQLException {
         DataSourceType dataSourceType = settings.getProperty(DatabaseSettings.BACKEND);
+        TotpSecretEncryption totpEncryption;
+        try {
+            totpEncryption = TotpSecretEncryption.loadOrCreate(dataFolder);
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not safely initialize TOTP secret encryption", e);
+        }
         DataSource dataSource;
         switch (dataSourceType) {
             case MYSQL:
@@ -74,11 +84,17 @@ public class DataSourceProvider implements Provider<DataSource> {
                 dataSource = new PostgreSqlDataSource(settings, mySqlExtensionsFactory);
                 break;
             case SQLITE:
-                dataSource = new SQLite(settings, dataFolder);
+                dataSource = new SQLite(settings, dataFolder, totpEncryption);
                 break;
             default:
                 throw new UnsupportedOperationException("Unknown data source type '" + dataSourceType + "'");
         }
+
+        if (!(dataSource instanceof AbstractSqlDataSource)) {
+            throw new IllegalStateException("Unsupported data source for TOTP secret encryption");
+        }
+        ((AbstractSqlDataSource) dataSource).setTotpSecretEncryption(totpEncryption);
+        migratePlaintextTotpSecrets(dataSource);
 
         if (settings.getProperty(DatabaseSettings.USE_CACHING)) {
             dataSource = new CacheDataSource(dataSource, playerCache);
@@ -87,6 +103,24 @@ public class DataSourceProvider implements Provider<DataSource> {
             checkDataSourceSize(dataSource);
         }
         return dataSource;
+    }
+
+    /** Encrypts existing plaintext TOTP seeds once, preserving the existing secrets. */
+    private void migratePlaintextTotpSecrets(DataSource dataSource) {
+        int migrated = 0;
+        for (PlayerAuth auth : dataSource.getAllAuths()) {
+            String secret = auth.getTotpKey();
+            if (secret != null && !secret.isEmpty() && !TotpSecretEncryption.isEncrypted(secret)) {
+                if (!dataSource.setTotpKey(auth.getNickname(), secret)) {
+                    throw new IllegalStateException("Could not encrypt the existing TOTP secret for account "
+                        + auth.getNickname() + "; startup aborted to avoid leaving TOTP storage partially migrated");
+                }
+                migrated++;
+            }
+        }
+        if (migrated > 0) {
+            logger.info("Encrypted existing TOTP secrets for " + migrated + " account(s)");
+        }
     }
 
     private void checkDataSourceSize(DataSource dataSource) {

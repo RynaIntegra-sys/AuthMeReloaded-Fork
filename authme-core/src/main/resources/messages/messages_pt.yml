@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2O seu código secreto é o %code. Você pode verificá-lo a partir daqui %url'
+    code_created: '&2Insira manualmente o código secreto %code no seu aplicativo autenticador. URI de configuração: %url'
     confirmation_required: 'Por favor confirme seu codigo de 2 etapas com /2fa confirm <codigo>'
     code_required: 'Por favor submita seu codigo de duas etapas com /2fa code <codigo>'
     already_enabled: 'Autenticação de duas etapas já se encontra habilitada na sua conta!'

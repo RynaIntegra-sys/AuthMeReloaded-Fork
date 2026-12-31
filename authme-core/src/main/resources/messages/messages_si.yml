@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Vasa skrivna koda je %code. Lahko je skenirate tu %url!'
+    code_created: '&2Skrivno kodo %code ročno vnesite v aplikacijo za preverjanje pristnosti. URI za nastavitev: %url'
     confirmation_required: 'Prosimo, da potrdite svojo dvo stopično kodo z /2fa confirm <Koda>'
     code_required: 'Prosimo, da pošljete svojo dvo stopično kodo z /2fa code <Koda>'
     already_enabled: 'Dvo stopična prijava je že vključena za vaš račun!'

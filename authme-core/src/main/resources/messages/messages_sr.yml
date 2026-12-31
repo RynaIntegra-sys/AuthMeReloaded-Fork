@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Vaš tajni kod je %code. Možete ga skenirati sa %url'
+    code_created: '&2Ручно унесите тајни код %code у апликацију за аутентификацију. URI за подешавање: %url'
     confirmation_required: 'Molimo Vas potvrdite svoj kod koristeći /2fa confirm <code>'
     code_required: 'Molimo Vas unesite svoj autentifikacioni kod dva-faktora koristeći /2fa code <kod>'
     already_enabled: 'Autentifikacioni dupli-faktor je već aktiviran za vaš nalog!'

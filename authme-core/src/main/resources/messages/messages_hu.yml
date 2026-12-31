@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2A titkos kódod a következő: %code. Vagy skenneld be a következő oldalról: %url'
+    code_created: '&2Írd be kézzel a %code titkos kódot a hitelesítő alkalmazásodba. Beállítási URI: %url'
     confirmation_required: 'Kérjük, erősítsd meg a kódot /2fa confirm <kód>'
     code_required: 'Kérjük, küldd el a kétütemű hitelesítési kódot /2fa code <kód>'
     already_enabled: 'Kétszámjegyű hitelesítés már engedélyezve van a fiókodban!'

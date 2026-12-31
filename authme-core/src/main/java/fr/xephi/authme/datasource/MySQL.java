@@ -146,8 +146,17 @@ public class MySQL extends AbstractSqlDataSource implements SqlConnectionSource 
 
         // SSL mode: DISABLED / PREFERRED (SSL but no cert check) / VERIFY_CA
         // Migrated from deprecated useSSL + verifyServerCertificate (removed in Connector/J 9.x)
-        String sslMode = !useSsl ? "DISABLED" : (!serverCertificateVerification ? "PREFERRED" : "VERIFY_CA");
+        String sslMode = getSslMode(useSsl, serverCertificateVerification, getType() == DataSourceType.MARIADB);
         ds.addDataSourceProperty("sslMode", sslMode);
+
+        // AuthMe never uses client-side LOAD DATA LOCAL INFILE. Disable the feature explicitly
+        // using each connector's property name; both drivers otherwise permit local-file uploads.
+        if (getType() == DataSourceType.MARIADB) {
+            ds.addDataSourceProperty("allowLocalInfile", "false");
+        } else {
+            ds.addDataSourceProperty("allowLoadLocalInfile", "false");
+            ds.addDataSourceProperty("allowUrlInLocalInfile", "false");
+        }
 
         if (allowPublicKeyRetrieval) {
             ds.addDataSourceProperty("allowPublicKeyRetrieval", String.valueOf(true));
@@ -284,10 +293,10 @@ public class MySQL extends AbstractSqlDataSource implements SqlConnectionSource 
 
             if (isColumnMissing(md, col.TOTP_KEY)) {
                 st.executeUpdate("ALTER TABLE " + tableName
-                    + " ADD COLUMN " + col.TOTP_KEY + " VARCHAR(32);");
-            } else if (SqlDataSourceUtils.getColumnSize(md, tableName, col.TOTP_KEY) != 32) {
+                    + " ADD COLUMN " + col.TOTP_KEY + " VARCHAR(128);");
+            } else if (SqlDataSourceUtils.getColumnSize(md, tableName, col.TOTP_KEY) != 128) {
                 st.executeUpdate("ALTER TABLE " + tableName
-                    + " MODIFY " + col.TOTP_KEY + " VARCHAR(32);");
+                    + " MODIFY " + col.TOTP_KEY + " VARCHAR(128);");
             }
 
             if (!col.PLAYER_UUID.isEmpty() && isColumnMissing(md, col.PLAYER_UUID)) {
@@ -415,6 +424,16 @@ public class MySQL extends AbstractSqlDataSource implements SqlConnectionSource 
         }
     }
 
+    static String getSslMode(boolean useSsl, boolean verifyCertificate, boolean mariaDb) {
+        if (!useSsl) {
+            return mariaDb ? "disable" : "DISABLED";
+        }
+        if (mariaDb) {
+            return verifyCertificate ? "verify-full" : "trust";
+        }
+        return verifyCertificate ? "VERIFY_IDENTITY" : "REQUIRED";
+    }
+
     @Override
     public DataSourceType getType() {
         return DataSourceType.MYSQL;
@@ -474,7 +493,7 @@ public class MySQL extends AbstractSqlDataSource implements SqlConnectionSource 
     public boolean setTotpKey(String user, String totpKey) {
         String sql = "UPDATE " + tableName + " SET " + col.TOTP_KEY + " = ? WHERE " + col.NAME + " = ?";
         try (Connection con = getConnection(); PreparedStatement pst = con.prepareStatement(sql)) {
-            pst.setString(1, totpKey);
+            pst.setString(1, encryptTotpSecret(totpKey));
             pst.setString(2, user.toLowerCase(Locale.ROOT));
             pst.executeUpdate();
             return true;
@@ -502,7 +521,7 @@ public class MySQL extends AbstractSqlDataSource implements SqlConnectionSource 
             .name(row.getString(col.NAME))
             .realName(row.getString(col.REAL_NAME))
             .password(row.getString(col.PASSWORD), salt)
-            .totpKey(row.getString(col.TOTP_KEY))
+            .totpKey(decryptTotpSecret(row.getString(col.TOTP_KEY)))
             .lastLogin(getNullableLong(row, col.LAST_LOGIN))
             .lastIp(row.getString(col.LAST_IP))
             .email(row.getString(col.EMAIL))

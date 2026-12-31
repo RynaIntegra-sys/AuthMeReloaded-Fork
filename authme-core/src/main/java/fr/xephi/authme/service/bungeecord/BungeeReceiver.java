@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 
 public class BungeeReceiver implements PluginMessageListener, SettingsDependent {
@@ -46,6 +48,8 @@ public class BungeeReceiver implements PluginMessageListener, SettingsDependent 
     private boolean premiumEnabled;
     private String proxySharedSecret;
     private boolean channelRegistered;
+    // Prevent a captured, valid proxy login message from being replayed within its timestamp window.
+    private final ConcurrentMap<String, Long> consumedHmacs = new ConcurrentHashMap<>();
 
     @Inject
     BungeeReceiver(AuthMe plugin, BukkitService bukkitService, ProxySessionManager proxySessionManager,
@@ -217,12 +221,19 @@ public class BungeeReceiver implements PluginMessageListener, SettingsDependent 
     }
 
     private boolean verifyHmac(String playerName, long timestamp, UUID verifiedPremiumUuid, String providedHmac) {
-        if (proxySharedSecret.isEmpty()) {
+        if (proxySharedSecret == null || proxySharedSecret.isEmpty()) {
             logger.warning("Rejected perform.login for " + playerName
                 + ": Hooks.proxySharedSecret is not configured — set the same secret on all backend servers and the proxy");
             return false;
         }
-        if (Math.abs(System.currentTimeMillis() - timestamp) > MAX_AGE_MILLIS) {
+        if (playerName == null || !playerName.matches("[A-Za-z0-9_]{1,16}")
+            || providedHmac == null || !providedHmac.matches("[0-9a-f]{64}")) {
+            logger.warning("Rejected malformed perform.login authentication data");
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        // Use explicit bounds rather than Math.abs(now - timestamp), which can overflow for hostile values.
+        if (timestamp < now - MAX_AGE_MILLIS || timestamp > now + MAX_AGE_MILLIS) {
             logger.warning("Rejected perform.login for " + playerName + ": message has expired");
             return false;
         }
@@ -230,6 +241,13 @@ public class BungeeReceiver implements PluginMessageListener, SettingsDependent 
             buildPerformLoginPayload(playerName, timestamp, verifiedPremiumUuid));
         if (!HashUtils.isEqual(expectedHmac, providedHmac)) {
             logger.warning("Rejected perform.login for " + playerName + ": invalid HMAC");
+            return false;
+        }
+        // Expire old entries and atomically consume this signature. Only the first copy of a
+        // signed payload may enqueue or complete a proxy-authenticated login.
+        consumedHmacs.entrySet().removeIf(entry -> now - entry.getValue() > MAX_AGE_MILLIS);
+        if (consumedHmacs.putIfAbsent(providedHmac, now) != null) {
+            logger.warning("Rejected replayed perform.login for " + playerName);
             return false;
         }
         return true;

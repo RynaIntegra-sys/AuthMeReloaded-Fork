@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Via sekreta kodo estas %code. Vi povas skani ĝin de tie %url'
+    code_created: '&2Enigu la sekretan kodon %code permane en via aŭtentikiga aplikaĵo. Agorda URI: %url'
     # TODO confirmation_required: 'Please confirm your code with /2fa confirm <code>'
     # TODO code_required: 'Please submit your two-factor authentication code with /2fa code <code>'
     # TODO already_enabled: 'Two-factor authentication is already enabled for your account!'

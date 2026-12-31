@@ -42,6 +42,17 @@ public interface EncryptionMethod {
     boolean comparePassword(String password, HashedPassword hashedPassword, String name);
 
     /**
+     * Return whether a successfully verified password hash should be replaced with a new hash.
+     * Implementations can use this to transparently upgrade outdated parameters after login.
+     *
+     * @param hashedPassword the stored password hash
+     * @return true if the password should be rehashed after successful verification
+     */
+    default boolean needsRehash(HashedPassword hashedPassword) {
+        return false;
+    }
+
+    /**
      * Generate a new salt to hash a password with.
      *
      * @return The generated salt, null if the method does not use a random text-based salt

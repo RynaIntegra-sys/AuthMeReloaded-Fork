@@ -34,4 +34,14 @@ public class DialogStateService {
     public boolean clearDialogOpen(Player player) {
         return playersWithOpenDialog.remove(player.getUniqueId());
     }
+
+    /**
+     * Returns whether AuthMe previously opened a dialog for the player and still owns its lifecycle.
+     *
+     * @param player the player to check
+     * @return true if an AuthMe dialog is being used for this authentication flow
+     */
+    public boolean isDialogOpen(Player player) {
+        return playersWithOpenDialog.contains(player.getUniqueId());
+    }
 }

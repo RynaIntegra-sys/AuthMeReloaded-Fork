@@ -30,7 +30,11 @@ final class ProxyMessageSecurity {
     }
 
     static boolean verifyHmac(String secret, String playerName, long timestamp, String providedHmac) {
-        if (Math.abs(System.currentTimeMillis() - timestamp) > MAX_AGE_MILLIS) {
+        long now = System.currentTimeMillis();
+        if (secret == null || secret.isEmpty() || playerName == null
+            || !playerName.matches("[A-Za-z0-9_]{1,16}")
+            || providedHmac == null || !providedHmac.matches("[0-9a-f]{64}")
+            || timestamp < now - MAX_AGE_MILLIS || timestamp > now + MAX_AGE_MILLIS) {
             return false;
         }
         String expectedHmac = computeHmac(secret, playerName, timestamp, null);

@@ -186,7 +186,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2당신의 2단계 인증 코드는 %code 입니다. %url 에서 스캔할 수 있습니다'
+    code_created: '&2인증 앱에 비밀 코드 %code를 직접 입력하세요. 설정 URI: %url'
     confirmation_required: '/2fa confirm <code> 명령어를 통해 귀하의 코드를 확인해 주시기 바랍니다.'
     code_required: '/2fa code <code> 명령어를 통해 2단계 인증을 진행해주세요.'
     already_enabled: '2단계 인증 기능을 이미 활성화하셨습니다!'

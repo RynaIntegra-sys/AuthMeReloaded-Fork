@@ -138,7 +138,7 @@ verification:
 
 # Two-factor authentication
 two_factor:
-  code_created: '&2秘密コードは %code です。こちらからスキャンできます：%url'
+  code_created: '&2認証アプリに秘密コード %code を手動で入力してください。設定 URI: %url'
   confirmation_required: 'コードを確認するには、/2fa confirm <コード> を使用してください'
   code_required: '二要素認証コードを提出するには、/2fa code <コード> を使用してください'
   already_enabled: 'アカウントで既に二要素認証が有効になっています！'

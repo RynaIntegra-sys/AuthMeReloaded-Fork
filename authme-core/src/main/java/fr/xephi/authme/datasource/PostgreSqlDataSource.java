@@ -46,6 +46,7 @@ public class PostgreSqlDataSource extends AbstractSqlDataSource implements SqlCo
     private String tableName;
     private int poolSize;
     private int maxLifetime;
+    private String sslMode;
     private List<String> columnOthers;
     private Columns col;
     private MySqlExtension sqlExtension;
@@ -107,6 +108,7 @@ public class PostgreSqlDataSource extends AbstractSqlDataSource implements SqlCo
         this.sqlExtension = extensionsFactory.buildExtension(col);
         this.poolSize = settings.getProperty(DatabaseSettings.MYSQL_POOL_SIZE);
         this.maxLifetime = settings.getProperty(DatabaseSettings.MYSQL_CONNECTION_MAX_LIFETIME);
+        this.sslMode = settings.getProperty(DatabaseSettings.POSTGRESQL_SSL_MODE);
     }
 
     /**
@@ -130,6 +132,7 @@ public class PostgreSqlDataSource extends AbstractSqlDataSource implements SqlCo
 
         // Random stuff
         ds.addDataSourceProperty("reWriteBatchedInserts", "true");
+        ds.addDataSourceProperty("sslmode", sslMode);
 
         // Caching
         ds.addDataSourceProperty("cachePrepStmts", "true");
@@ -246,10 +249,10 @@ public class PostgreSqlDataSource extends AbstractSqlDataSource implements SqlCo
 
             if (isColumnMissing(md, col.TOTP_KEY)) {
                 st.executeUpdate("ALTER TABLE " + tableName
-                    + " ADD COLUMN " + col.TOTP_KEY + " VARCHAR(32);");
-            } else if (SqlDataSourceUtils.getColumnSize(md, tableName, col.TOTP_KEY) != 32) {
+                    + " ADD COLUMN " + col.TOTP_KEY + " VARCHAR(128);");
+            } else if (SqlDataSourceUtils.getColumnSize(md, tableName, col.TOTP_KEY) != 128) {
                 st.executeUpdate("ALTER TABLE " + tableName
-                    + " ALTER COLUMN " + col.TOTP_KEY + " TYPE VARCHAR(32);");
+                    + " ALTER COLUMN " + col.TOTP_KEY + " TYPE VARCHAR(128);");
             }
 
             if (!col.PLAYER_UUID.isEmpty() && isColumnMissing(md, col.PLAYER_UUID)) {
@@ -436,7 +439,7 @@ public class PostgreSqlDataSource extends AbstractSqlDataSource implements SqlCo
     public boolean setTotpKey(String user, String totpKey) {
         String sql = "UPDATE " + tableName + " SET " + col.TOTP_KEY + " = ? WHERE " + col.NAME + " = ?";
         try (Connection con = getConnection(); PreparedStatement pst = con.prepareStatement(sql)) {
-            pst.setString(1, totpKey);
+            pst.setString(1, encryptTotpSecret(totpKey));
             pst.setString(2, user.toLowerCase(Locale.ROOT));
             pst.executeUpdate();
             return true;
@@ -466,7 +469,7 @@ public class PostgreSqlDataSource extends AbstractSqlDataSource implements SqlCo
             .name(row.getString(col.NAME))
             .realName(row.getString(col.REAL_NAME))
             .password(row.getString(col.PASSWORD), salt)
-            .totpKey(row.getString(col.TOTP_KEY))
+            .totpKey(decryptTotpSecret(row.getString(col.TOTP_KEY)))
             .lastLogin(getNullableLong(row, col.LAST_LOGIN))
             .lastIp(row.getString(col.LAST_IP))
             .email(row.getString(col.EMAIL))

@@ -9,8 +9,12 @@ import fr.xephi.authme.output.ConsoleLoggerFactory;
 import fr.xephi.authme.security.crypts.HashedPassword;
 import fr.xephi.authme.settings.Settings;
 import fr.xephi.authme.settings.properties.DatabaseSettings;
+import fr.xephi.authme.security.totp.TotpSecretEncryption;
+import fr.xephi.authme.util.FilePermissions;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
@@ -55,11 +59,17 @@ public class SQLite extends AbstractSqlDataSource {
      * @throws SQLException when initialization of a SQL datasource failed
      */
     public SQLite(Settings settings, File dataFolder) throws SQLException {
+        this(settings, dataFolder, loadTotpEncryption(dataFolder));
+    }
+
+    /** Constructor that initializes TOTP encryption before any database migration is attempted. */
+    public SQLite(Settings settings, File dataFolder, TotpSecretEncryption totpSecretEncryption) throws SQLException {
         this.settings = settings;
         this.dataFolder = dataFolder;
         this.database = settings.getProperty(DatabaseSettings.MYSQL_DATABASE);
         this.tableName = settings.getProperty(DatabaseSettings.MYSQL_TABLE);
         this.col = new Columns(settings);
+        setTotpSecretEncryption(totpSecretEncryption);
 
         try {
             this.connect();
@@ -68,6 +78,15 @@ public class SQLite extends AbstractSqlDataSource {
         } catch (Exception ex) {
             logger.logException("Error during SQLite initialization:", ex);
             throw ex;
+        }
+    }
+
+
+    private static TotpSecretEncryption loadTotpEncryption(File dataFolder) throws SQLException {
+        try {
+            return TotpSecretEncryption.loadOrCreate(dataFolder);
+        } catch (java.io.IOException e) {
+            throw new SQLException("Could not safely initialize TOTP secret encryption", e);
         }
     }
 
@@ -95,7 +114,33 @@ public class SQLite extends AbstractSqlDataSource {
         }
 
         logger.debug("SQLite driver loaded");
-        this.con = DriverManager.getConnection(this.getJdbcUrl(this.dataFolder.getAbsolutePath(), "", this.database));
+        if (!FilePermissions.restrictOwnerOnly(dataFolder, true)) {
+            throw new SQLException("Could not restrict permissions on AuthMe data directory");
+        }
+        Path dataPath = dataFolder.toPath().toAbsolutePath().normalize();
+        Path databasePath = dataPath.resolve(database + ".db").normalize();
+        if (!databasePath.startsWith(dataPath) || Files.isSymbolicLink(databasePath)) {
+            throw new SQLException("SQLite database path must remain inside the AuthMe data directory");
+        }
+        if (Files.exists(databasePath) && !Files.isRegularFile(databasePath)) {
+            throw new SQLException("SQLite database path is not a regular file");
+        }
+        File databaseFile = databasePath.toFile();
+        try {
+            if (!databaseFile.exists() && !databaseFile.createNewFile()) {
+                throw new SQLException("Could not create SQLite database file");
+            }
+        } catch (java.io.IOException e) {
+            throw new SQLException("Could not create SQLite database file", e);
+        }
+        if (!FilePermissions.restrictOwnerOnly(databaseFile, false)) {
+            throw new SQLException("Could not restrict permissions on SQLite database file");
+        }
+        this.con = DriverManager.getConnection(this.getJdbcUrl(dataPath.toString(), "", this.database));
+        if (!FilePermissions.restrictOwnerOnly(databaseFile, false)) {
+            this.con.close();
+            throw new SQLException("Could not restrict permissions on SQLite database file");
+        }
         this.columnsHandler = AuthMeColumnsHandler.createForSqlite(con, settings);
     }
 
@@ -190,7 +235,7 @@ public class SQLite extends AbstractSqlDataSource {
 
             if (isColumnMissing(md, col.TOTP_KEY)) {
                 st.executeUpdate("ALTER TABLE " + tableName
-                    + " ADD COLUMN " + col.TOTP_KEY + " VARCHAR(32);");
+                    + " ADD COLUMN " + col.TOTP_KEY + " VARCHAR(128);");
             }
 
             if (!col.PLAYER_UUID.isEmpty() && isColumnMissing(md, col.PLAYER_UUID)) {
@@ -366,7 +411,7 @@ public class SQLite extends AbstractSqlDataSource {
     public synchronized boolean setTotpKey(String user, String totpKey) {
         String sql = "UPDATE " + tableName + " SET " + col.TOTP_KEY + " = ? WHERE " + col.NAME + " = ?";
         try (PreparedStatement pst = con.prepareStatement(sql)) {
-            pst.setString(1, totpKey);
+            pst.setString(1, encryptTotpSecret(totpKey));
             pst.setString(2, user.toLowerCase(Locale.ROOT));
             pst.executeUpdate();
             return true;
@@ -388,7 +433,7 @@ public class SQLite extends AbstractSqlDataSource {
             .email(row.getString(col.EMAIL))
             .realName(row.getString(col.REAL_NAME))
             .password(row.getString(col.PASSWORD), salt)
-            .totpKey(row.getString(col.TOTP_KEY))
+            .totpKey(decryptTotpSecret(row.getString(col.TOTP_KEY)))
             .lastLogin(getNullableLong(row, col.LAST_LOGIN))
             .lastIp(row.getString(col.LAST_IP))
             .registrationDate(row.getLong(col.REGISTRATION_DATE))

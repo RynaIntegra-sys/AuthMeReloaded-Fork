@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Gizli kodunuz %code. Buradan test edebilirsin, %url'
+    code_created: '&2Gizli kod %code''u kimlik doğrulama uygulamanıza elle girin. Kurulum URI''si: %url'
     confirmation_required: 'Lutfen kodunuzu /2fa confirm <kod> komutu ile dogrulayin'
     code_required: 'Lutfen iki-faktorlu dogrulama kodunuzu /2fa code <kod> komutu ile gonderin'
     already_enabled: 'Iki-faktorlu dogrulama zaten hesabinizda aktif durumda!'

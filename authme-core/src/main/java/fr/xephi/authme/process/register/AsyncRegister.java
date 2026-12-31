@@ -20,6 +20,8 @@ import org.bukkit.entity.Player;
 
 import javax.inject.Inject;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Locale;
 
 import static fr.xephi.authme.permission.PlayerStatePermission.ALLOW_MULTIPLE_ACCOUNTS;
@@ -28,6 +30,8 @@ import static fr.xephi.authme.permission.PlayerStatePermission.ALLOW_MULTIPLE_AC
  * Asynchronous processing of a request for registration.
  */
 public class AsyncRegister implements AsynchronousProcess {
+
+    private final Set<String> registrationsInProgress = ConcurrentHashMap.newKeySet();
 
     @Inject
     private DataSource database;
@@ -51,11 +55,21 @@ public class AsyncRegister implements AsynchronousProcess {
      * @param <P>        parameters type
      */
     public <P extends RegistrationParameters> void register(RegistrationMethod<P> variant, P parameters) {
-        if (preRegisterCheck(variant, parameters.getPlayer())) {
-            RegistrationExecutor<P> executor = registrationExecutorFactory.getSingleton(variant.getExecutorClass());
-            if (executor.isRegistrationAdmitted(parameters)) {
-                executeRegistration(parameters, executor);
+        String name = parameters.getPlayer().getName().toLowerCase(Locale.ROOT);
+        // Prevent duplicate commands/custom-click packets from running parallel registration checks
+        // and expensive password hashes for the same account.
+        if (!registrationsInProgress.add(name)) {
+            return;
+        }
+        try {
+            if (preRegisterCheck(variant, parameters.getPlayer())) {
+                RegistrationExecutor<P> executor = registrationExecutorFactory.getSingleton(variant.getExecutorClass());
+                if (executor.isRegistrationAdmitted(parameters)) {
+                    executeRegistration(parameters, executor);
+                }
             }
+        } finally {
+            registrationsInProgress.remove(name);
         }
     }
 

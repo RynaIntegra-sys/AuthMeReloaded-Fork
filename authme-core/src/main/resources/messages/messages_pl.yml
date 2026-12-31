@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Twój sekretny kod to %code. Możesz zeskanować go tutaj: %url'
+    code_created: '&2Wprowadź ręcznie tajny kod %code w aplikacji uwierzytelniającej. URI konfiguracji: %url'
     confirmation_required: 'Musisz potwierdzić swój kod komendą /2fa confirm <kod>'
     code_required: 'Wpisz swój kod weryfikacji dwuetapowej przy pomocy komendy /2fa code <kod>'
     already_enabled: '&aWeryfikacja dwuetapowa jest już włączona dla Twojego konta.'

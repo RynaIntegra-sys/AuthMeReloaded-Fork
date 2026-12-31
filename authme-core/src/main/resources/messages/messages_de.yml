@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Dein geheimer Code ist %code. Du kannst ihn hier abfragen: %url'
+    code_created: '&2Gib den Geheimcode %code manuell in deiner Authenticator-App ein. Einrichtungs-URI: %url'
     confirmation_required: 'Bitte bestätige deinen Code mit /2fa confirm <code>'
     code_required: 'Bitte übermittle deinen Zwei-Faktor-Authentifizierungscode mit /2fa code <code>'
     already_enabled: 'Die Zwei-Faktor-Authentifizierung ist für dein Konto bereits aktiviert!'

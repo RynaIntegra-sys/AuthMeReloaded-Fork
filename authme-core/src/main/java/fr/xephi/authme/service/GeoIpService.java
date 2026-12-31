@@ -3,6 +3,7 @@ package fr.xephi.authme.service;
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.hash.HashCode;
 import com.google.common.hash.HashFunction;
+import com.google.common.hash.HashingInputStream;
 import com.google.common.hash.Hashing;
 import com.maxmind.db.CHMCache;
 import com.maxmind.db.Reader.FileMode;
@@ -22,6 +23,8 @@ import javax.inject.Inject;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.URL;
@@ -29,6 +32,7 @@ import java.net.UnknownHostException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
@@ -55,6 +59,10 @@ public class GeoIpService {
         "https://updates.maxmind.com/geoip/databases/" + DATABASE_NAME + "/update";
 
     private static final int UPDATE_INTERVAL_DAYS = 30;
+    private static final int CONNECT_TIMEOUT_MILLIS = 10_000;
+    private static final int READ_TIMEOUT_MILLIS = 30_000;
+    private static final long MAX_ARCHIVE_SIZE_BYTES = 64L * 1024 * 1024;
+    private static final long MAX_DATABASE_SIZE_BYTES = 128L * 1024 * 1024;
 
     private final ConsoleLogger logger = ConsoleLoggerFactory.get(GeoIpService.class);
     private final Path dataFile;
@@ -205,28 +213,66 @@ public class GeoIpService {
         }
 
         HttpURLConnection connection = (HttpURLConnection) new URL(ARCHIVE_URL).openConnection();
-        String basicAuth = "Basic " + new String(Base64.getEncoder().encode((clientId + ":" + licenseKey).getBytes()));
-        connection.setRequestProperty("Authorization", basicAuth);
+        connection.setConnectTimeout(CONNECT_TIMEOUT_MILLIS);
+        connection.setReadTimeout(READ_TIMEOUT_MILLIS);
+        try {
+            String basicAuth = "Basic " + Base64.getEncoder().encodeToString(
+                (clientId + ":" + licenseKey).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            connection.setRequestProperty("Authorization", basicAuth);
 
-        if (lastModified != null) {
-            // Only download if we actually need a newer version - this field is specified in GMT zone
-            ZonedDateTime zonedTime = lastModified.atZone(ZoneId.of("GMT"));
-            String timeFormat = DateTimeFormatter.RFC_1123_DATE_TIME.format(zonedTime);
-            connection.addRequestProperty("If-Modified-Since", timeFormat);
+            if (lastModified != null) {
+                ZonedDateTime zonedTime = lastModified.atZone(ZoneId.of("GMT"));
+                String timeFormat = DateTimeFormatter.RFC_1123_DATE_TIME.format(zonedTime);
+                connection.addRequestProperty("If-Modified-Since", timeFormat);
+            }
+
+            int responseCode = connection.getResponseCode();
+            if (responseCode == HttpURLConnection.HTTP_NOT_MODIFIED) {
+                return null;
+            }
+            if (responseCode != HttpURLConnection.HTTP_OK) {
+                throw new IOException("MaxMind database download returned HTTP " + responseCode);
+            }
+
+            long contentLength = connection.getContentLengthLong();
+            if (contentLength > MAX_ARCHIVE_SIZE_BYTES) {
+                throw new IOException("MaxMind database archive exceeds the allowed size limit");
+            }
+
+            String hash = connection.getHeaderField("X-Database-MD5");
+            if (hash == null || !hash.matches("(?i)[0-9a-f]{32}")) {
+                throw new IOException("MaxMind database response has an invalid checksum header");
+            }
+            String rawModifiedDate = connection.getHeaderField("Last-Modified");
+            if (rawModifiedDate == null) {
+                throw new IOException("MaxMind database response is missing Last-Modified");
+            }
+            Instant modifiedDate = Instant.from(DateTimeFormatter.RFC_1123_DATE_TIME.parse(rawModifiedDate));
+            try (InputStream input = connection.getInputStream()) {
+                copyWithLimit(input, destination, MAX_ARCHIVE_SIZE_BYTES);
+            }
+            Files.setLastModifiedTime(destination, FileTime.from(modifiedDate));
+            return hash;
+        } finally {
+            connection.disconnect();
         }
+    }
 
-        if (connection.getResponseCode() == HttpURLConnection.HTTP_NOT_MODIFIED) {
-            //we already have the newest version
-            connection.getInputStream().close();
-            return null;
+    /** Copies a stream while enforcing a hard byte limit, including for chunked responses. */
+    static void copyWithLimit(InputStream input, Path destination, long maxBytes) throws IOException {
+        try (OutputStream output = Files.newOutputStream(destination,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
+            byte[] buffer = new byte[8192];
+            long totalBytes = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                if (read > maxBytes - totalBytes) {
+                    throw new IOException("Downloaded data exceeds the allowed size limit of " + maxBytes + " bytes");
+                }
+                output.write(buffer, 0, read);
+                totalBytes += read;
+            }
         }
-
-        String hash = connection.getHeaderField("X-Database-MD5");
-        String rawModifiedDate = connection.getHeaderField("Last-Modified");
-        Instant modifiedDate = Instant.from(DateTimeFormatter.RFC_1123_DATE_TIME.parse(rawModifiedDate));
-        Files.copy(connection.getInputStream(), destination, StandardCopyOption.REPLACE_EXISTING);
-        Files.setLastModifiedTime(destination, FileTime.from(modifiedDate));
-        return hash;
     }
 
     /**
@@ -254,7 +300,17 @@ public class GeoIpService {
      * @throws IOException on I/O error reading the file or the checksum verification failed
      */
     private void verifyChecksum(HashFunction function, Path file, String expectedChecksum) throws IOException {
-        HashCode actualHash = function.hashBytes(Files.readAllBytes(file));
+        if (Files.size(file) > MAX_DATABASE_SIZE_BYTES) {
+            throw new IOException("GeoIP database exceeds the allowed size limit");
+        }
+        HashCode actualHash;
+        try (HashingInputStream input = new HashingInputStream(function, Files.newInputStream(file))) {
+            byte[] buffer = new byte[8192];
+            while (input.read(buffer) != -1) {
+                // Stream the archive hash without loading the full database into memory.
+            }
+            actualHash = input.hash();
+        }
         HashCode expectedHash = HashCode.fromString(expectedChecksum);
         if (!Objects.equals(actualHash, expectedHash)) {
             throw new IOException("GEO IP Checksum verification failed. "
@@ -274,8 +330,8 @@ public class GeoIpService {
         try (BufferedInputStream in = new BufferedInputStream(Files.newInputStream(inputFile));
              GZIPInputStream gzipIn = new GZIPInputStream(in)) {
 
-            // found the database file and copy file
-            Files.copy(gzipIn, outputFile, StandardCopyOption.REPLACE_EXISTING);
+            // Enforce a decompressed-size limit to prevent gzip bombs from exhausting disk space.
+            copyWithLimit(gzipIn, outputFile, MAX_DATABASE_SIZE_BYTES);
 
             // update the last modification date to be same as in the archive
             Files.setLastModifiedTime(outputFile, Files.getLastModifiedTime(inputFile));

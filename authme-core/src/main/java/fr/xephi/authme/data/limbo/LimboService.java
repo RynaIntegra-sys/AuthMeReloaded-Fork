@@ -78,6 +78,18 @@ public class LimboService {
      * @param isRegistered whether or not the player is registered
      */
     public void createLimboPlayer(Player player, boolean isRegistered) {
+        createLimboPlayer(player, isRegistered, true);
+    }
+
+    /**
+     * Creates a LimboPlayer, optionally suppressing the recurring chat prompt when credentials
+     * have already been submitted through a graphical pre-join dialog.
+     *
+     * @param player the player to process
+     * @param isRegistered whether the player already has an account
+     * @param showMessage whether to display the recurring chat login/registration prompt
+     */
+    public void createLimboPlayer(Player player, boolean isRegistered, boolean showMessage) {
         final String name = player.getName().toLowerCase(Locale.ROOT);
 
         LimboPlayer limboFromDisk = persistence.getLimboPlayer(player);
@@ -100,7 +112,9 @@ public class LimboService {
         }
 
         LimboMessageType messageType = isRegistered ? LimboMessageType.LOG_IN : LimboMessageType.REGISTER;
-        taskManager.registerMessageTask(player, limboPlayer, messageType);
+        if (showMessage) {
+            taskManager.registerMessageTask(player, limboPlayer, messageType);
+        }
         taskManager.registerTimeoutTask(player, limboPlayer, messageType);
         helper.revokeLimboStates(player);
         authGroupHandler.setGroup(player, limboPlayer,

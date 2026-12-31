@@ -7,9 +7,11 @@ import fr.xephi.authme.util.UuidUtils;
 import javax.inject.Inject;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.Reader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +26,7 @@ public class MojangApiService {
     private static final String PROFILE_URL = "https://api.mojang.com/users/profiles/minecraft/";
     private static final Pattern UUID_PATTERN =
         Pattern.compile("\"id\"\\s*:\\s*\"([0-9a-fA-F]{32})\"");
+    private static final int MAX_RESPONSE_CHARS = 64 * 1024;
 
     private final ConsoleLogger logger = ConsoleLoggerFactory.get(MojangApiService.class);
 
@@ -38,8 +41,12 @@ public class MojangApiService {
      * @return the Mojang online UUID, or empty if the account does not exist or an error occurred
      */
     public Optional<UUID> fetchUuidByName(String username) {
+        if (username == null || !username.matches("[A-Za-z0-9_]{1,16}")) {
+            return Optional.empty();
+        }
+        HttpURLConnection conn = null;
         try {
-            HttpURLConnection conn = openGet(PROFILE_URL + username);
+            conn = openGet(PROFILE_URL + URLEncoder.encode(username, StandardCharsets.UTF_8));
             int code = conn.getResponseCode();
             if (code == HttpURLConnection.HTTP_NO_CONTENT || code == HttpURLConnection.HTTP_NOT_FOUND) {
                 return Optional.empty();
@@ -52,10 +59,19 @@ public class MojangApiService {
                 logger.warning("Mojang profile API returned " + code + " for '" + username + "'");
                 return Optional.empty();
             }
-            return parseUuid(readBody(conn), username);
+            if (conn.getContentLengthLong() > MAX_RESPONSE_CHARS) {
+                throw new IOException("Mojang profile response exceeds the allowed size limit");
+            }
+            try (Reader reader = new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8)) {
+                return parseUuid(readBody(reader), username);
+            }
         } catch (IOException e) {
             logger.warning("Failed to contact Mojang profile API for '" + username + "': " + e.getMessage());
             return Optional.empty();
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
         }
     }
 
@@ -64,6 +80,7 @@ public class MojangApiService {
         conn.setRequestMethod("GET");
         conn.setConnectTimeout(5000);
         conn.setReadTimeout(5000);
+        conn.setUseCaches(false);
         return conn;
     }
 
@@ -82,15 +99,16 @@ public class MojangApiService {
         return Optional.ofNullable(uuid);
     }
 
-    private static String readBody(HttpURLConnection conn) throws IOException {
-        StringBuilder sb = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line);
+    static String readBody(Reader reader) throws IOException {
+        StringBuilder builder = new StringBuilder();
+        char[] buffer = new char[2048];
+        int read;
+        while ((read = reader.read(buffer)) != -1) {
+            if (read > MAX_RESPONSE_CHARS - builder.length()) {
+                throw new IOException("Mojang profile response exceeds the allowed size limit");
             }
+            builder.append(buffer, 0, read);
         }
-        return sb.toString();
+        return builder.toString();
     }
 }

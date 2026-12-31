@@ -33,23 +33,41 @@ public class Pbkdf2Base64 extends AbstractPbkdf2 {
     public String computeHash(String password, String salt, String name) {
         byte[] saltBytes = Base64.getDecoder().decode(salt);
         byte[] hash = deriveKey(password, saltBytes, numberOfRounds, HASH_BYTES);
-        return "pbkdf2$" + numberOfRounds + "$" + salt + "$" + Base64.getEncoder().encodeToString(hash);
+        try {
+            return "pbkdf2$" + numberOfRounds + "$" + salt + "$" + Base64.getEncoder().encodeToString(hash);
+        } finally {
+            java.util.Arrays.fill(saltBytes, (byte) 0);
+            java.util.Arrays.fill(hash, (byte) 0);
+        }
     }
 
     @Override
     public boolean comparePassword(String password, HashedPassword hashedPassword, String unusedName) {
-        String[] parts = hashedPassword.getHash().split("\\$");
-        if (parts.length != 4) {
+        String encoded = hashedPassword.getHash();
+        if (encoded == null || encoded.length() > 256) {
+            return false;
+        }
+        String[] parts = encoded.split("\\$", -1);
+        if (parts.length != 4 || !"pbkdf2".equals(parts[0])) {
             return false;
         }
         Integer iterations = Ints.tryParse(parts[1]);
-        if (iterations == null) {
-            logger.warning("Cannot read number of rounds for Pbkdf2Base64: '" + parts[1] + "'");
+        if (iterations == null || !isValidIterationCount(iterations)) {
             return false;
         }
-        byte[] saltBytes = Base64.getDecoder().decode(parts[2]);
-        byte[] expectedKey = Base64.getDecoder().decode(parts[3]);
-        return verifyKey(password, saltBytes, iterations, expectedKey);
+        byte[] saltBytes = null;
+        byte[] expectedKey = null;
+        try {
+            saltBytes = Base64.getDecoder().decode(parts[2]);
+            expectedKey = Base64.getDecoder().decode(parts[3]);
+            return saltBytes.length == SALT_BYTES && expectedKey.length == HASH_BYTES
+                && verifyKey(password, saltBytes, iterations, expectedKey);
+        } catch (IllegalArgumentException e) {
+            return false;
+        } finally {
+            if (saltBytes != null) java.util.Arrays.fill(saltBytes, (byte) 0);
+            if (expectedKey != null) java.util.Arrays.fill(expectedKey, (byte) 0);
+        }
     }
 
     @Override

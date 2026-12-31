@@ -32,6 +32,8 @@ public class PasswordSecurity implements Reloadable {
     @Inject
     private Factory<EncryptionMethod> encryptionMethodFactory;
 
+    private static final int MAX_PASSWORD_INPUT_LENGTH = 1024;
+
     private volatile EncryptionMethod encryptionMethod;
     private volatile Collection<HashAlgorithm> legacyAlgorithms;
 
@@ -68,6 +70,9 @@ public class PasswordSecurity implements Reloadable {
      * @return True if the password is correct, false otherwise
      */
     public boolean comparePassword(String password, String playerName) {
+        if (!isPasswordInputWithinConfiguredLimit(password)) {
+            return false;
+        }
         HashedPassword auth = dataSource.getPassword(playerName);
         return auth != null && comparePassword(password, auth, playerName);
     }
@@ -82,9 +87,17 @@ public class PasswordSecurity implements Reloadable {
      * @return True if the password matches, false otherwise
      */
     public boolean comparePassword(String password, HashedPassword hashedPassword, String playerName) {
+        if (!isPasswordInputWithinConfiguredLimit(password) || hashedPassword == null) {
+            return false;
+        }
         String playerLowerCase = playerName.toLowerCase(Locale.ROOT);
-        return methodMatches(encryptionMethod, password, hashedPassword, playerLowerCase)
-            || compareWithLegacyHashes(password, hashedPassword, playerLowerCase);
+        if (methodMatches(encryptionMethod, password, hashedPassword, playerLowerCase)) {
+            if (encryptionMethod.needsRehash(hashedPassword)) {
+                hashAndSavePasswordWithNewAlgorithm(password, playerLowerCase);
+            }
+            return true;
+        }
+        return compareWithLegacyHashes(password, hashedPassword, playerLowerCase);
     }
 
     /**
@@ -154,6 +167,17 @@ public class PasswordSecurity implements Reloadable {
             return null;
         }
         return encryptionMethodFactory.newInstance(algorithm.getClazz());
+    }
+
+    /**
+     * Rejects oversized or missing password input before any configured or legacy hash implementation runs.
+     * Login input is untrusted and may come from either chat commands or graphical dialogs.
+     *
+     * @param password the supplied password
+     * @return true if the password is non-null and within the hard input limit
+     */
+    private static boolean isPasswordInputWithinConfiguredLimit(String password) {
+        return password != null && password.length() <= MAX_PASSWORD_INPUT_LENGTH;
     }
 
     private void hashAndSavePasswordWithNewAlgorithm(String password, String playerName) {

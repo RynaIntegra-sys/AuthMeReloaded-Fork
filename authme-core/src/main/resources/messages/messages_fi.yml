@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    # TODO code_created: '&2Your secret code is %code. You can scan it from here %url'
+    code_created: '&2Syötä salainen koodi %code manuaalisesti tunnistautumissovellukseen. Määritys-URI: %url'
     # TODO confirmation_required: 'Please confirm your code with /2fa confirm <code>'
     # TODO code_required: 'Please submit your two-factor authentication code with /2fa code <code>'
     # TODO already_enabled: 'Two-factor authentication is already enabled for your account!'

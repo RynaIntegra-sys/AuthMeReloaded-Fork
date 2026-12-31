@@ -21,26 +21,46 @@ public class Pbkdf2Django extends HexSaltedMethod {
 
     @Override
     public String computeHash(String password, String salt, String name) {
-        byte[] derived = derive(password, salt.getBytes(StandardCharsets.US_ASCII), DEFAULT_ITERATIONS);
-        return "pbkdf2_sha256$" + DEFAULT_ITERATIONS + "$" + salt + "$"
-            + Base64.getEncoder().encodeToString(derived);
+        byte[] saltBytes = salt.getBytes(StandardCharsets.US_ASCII);
+        byte[] derived = derive(password, saltBytes, DEFAULT_ITERATIONS);
+        try {
+            return "pbkdf2_sha256$" + DEFAULT_ITERATIONS + "$" + salt + "$"
+                + Base64.getEncoder().encodeToString(derived);
+        } finally {
+            java.util.Arrays.fill(derived, (byte) 0);
+        }
     }
 
     @Override
     public boolean comparePassword(String password, HashedPassword hashedPassword, String unusedName) {
-        String[] line = hashedPassword.getHash().split("\\$");
-        if (line.length != 4) {
+        String encoded = hashedPassword.getHash();
+        if (encoded == null || encoded.length() > 256) {
+            return false;
+        }
+        String[] line = encoded.split("\\$", -1);
+        if (line.length != 4 || !"pbkdf2_sha256".equals(line[0])) {
             return false;
         }
         Integer iterations = Ints.tryParse(line[1]);
-        if (iterations == null) {
-            logger.warning("Cannot read number of rounds for Pbkdf2Django: '" + line[1] + "'");
+        if (iterations == null || iterations < 1 || iterations > AbstractPbkdf2.MAX_ITERATIONS
+            || !line[2].matches("[A-Za-z0-9]{12}")) {
             return false;
         }
-        String salt = line[2];
-        byte[] expected = Base64.getDecoder().decode(line[3]);
-        byte[] computed = derive(password, salt.getBytes(StandardCharsets.US_ASCII), iterations);
-        return MessageDigest.isEqual(computed, expected);
+        byte[] expected = null;
+        byte[] computed = null;
+        try {
+            expected = Base64.getDecoder().decode(line[3]);
+            if (expected.length != HASH_BYTES) {
+                return false;
+            }
+            computed = derive(password, line[2].getBytes(StandardCharsets.US_ASCII), iterations);
+            return MessageDigest.isEqual(computed, expected);
+        } catch (IllegalArgumentException e) {
+            return false;
+        } finally {
+            if (expected != null) java.util.Arrays.fill(expected, (byte) 0);
+            if (computed != null) java.util.Arrays.fill(computed, (byte) 0);
+        }
     }
 
     @Override
@@ -50,7 +70,13 @@ public class Pbkdf2Django extends HexSaltedMethod {
 
     private static byte[] derive(String password, byte[] saltBytes, int iterations) {
         PKCS5S2ParametersGenerator gen = new PKCS5S2ParametersGenerator(new SHA256Digest());
-        gen.init(password.getBytes(StandardCharsets.US_ASCII), saltBytes, iterations);
-        return ((KeyParameter) gen.generateDerivedMacParameters(HASH_BYTES * 8)).getKey();
+        byte[] passwordBytes = password.getBytes(StandardCharsets.US_ASCII);
+        try {
+            gen.init(passwordBytes, saltBytes, iterations);
+            return ((KeyParameter) gen.generateDerivedMacParameters(HASH_BYTES * 8)).getKey();
+        } finally {
+            java.util.Arrays.fill(passwordBytes, (byte) 0);
+            java.util.Arrays.fill(saltBytes, (byte) 0);
+        }
     }
 }

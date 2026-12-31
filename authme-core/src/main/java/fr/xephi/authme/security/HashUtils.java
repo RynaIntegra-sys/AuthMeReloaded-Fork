@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -93,9 +94,20 @@ public final class HashUtils {
     public static String hmacSha256(String secret, String message) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] digest = mac.doFinal(message.getBytes(StandardCharsets.UTF_8));
-            return String.format("%064x", new BigInteger(1, digest));
+            byte[] secretBytes = secret.getBytes(StandardCharsets.UTF_8);
+            byte[] messageBytes = message.getBytes(StandardCharsets.UTF_8);
+            byte[] digest = null;
+            try {
+                mac.init(new SecretKeySpec(secretBytes, "HmacSHA256"));
+                digest = mac.doFinal(messageBytes);
+                return String.format("%064x", new BigInteger(1, digest));
+            } finally {
+                Arrays.fill(secretBytes, (byte) 0);
+                Arrays.fill(messageBytes, (byte) 0);
+                if (digest != null) {
+                    Arrays.fill(digest, (byte) 0);
+                }
+            }
         } catch (NoSuchAlgorithmException | InvalidKeyException e) {
             throw new UnsupportedOperationException("HmacSHA256 is not available on this system", e);
         }
@@ -123,10 +135,19 @@ public final class HashUtils {
      * @return The digest in its hexadecimal representation
      */
     public static String hash(String message, MessageDigest algorithm) {
-        algorithm.reset();
-        algorithm.update(message.getBytes());
-        byte[] digest = algorithm.digest();
-        return String.format("%0" + (digest.length << 1) + "x", new BigInteger(1, digest));
+        byte[] messageBytes = message.getBytes();
+        try {
+            algorithm.reset();
+            algorithm.update(messageBytes);
+            byte[] digest = algorithm.digest();
+            try {
+                return String.format("%0" + (digest.length << 1) + "x", new BigInteger(1, digest));
+            } finally {
+                Arrays.fill(digest, (byte) 0);
+            }
+        } finally {
+            Arrays.fill(messageBytes, (byte) 0);
+        }
     }
 
     /**

@@ -81,7 +81,12 @@ public class Wordpress68 implements EncryptionMethod {
         try {
             Mac mac = Mac.getInstance("HmacSHA384");
             mac.init(new SecretKeySpec(HMAC_KEY.getBytes(StandardCharsets.UTF_8), "HmacSHA384"));
-            return Base64.getEncoder().encodeToString(mac.doFinal(password.getBytes(StandardCharsets.UTF_8)));
+            byte[] passwordBytes = password.getBytes(StandardCharsets.UTF_8);
+            try {
+                return Base64.getEncoder().encodeToString(mac.doFinal(passwordBytes));
+            } finally {
+                java.util.Arrays.fill(passwordBytes, (byte) 0);
+            }
         } catch (NoSuchAlgorithmException | InvalidKeyException e) {
             throw new UnsupportedOperationException("HmacSHA384 is not available on this system", e);
         }

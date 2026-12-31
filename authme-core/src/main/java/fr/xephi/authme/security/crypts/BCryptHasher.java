@@ -15,6 +15,8 @@ public class BCryptHasher {
     public static final int BYTES_IN_SALT = 16;
     /** Number of characters of the salt in its radix64-encoded form. */
     public static final int SALT_LENGTH_ENCODED = 22;
+    private static final int MIN_COST_FACTOR = 4;
+    private static final int MAX_COST_FACTOR = 16;
 
     private final String version;
     private final int costFactor;
@@ -26,19 +28,37 @@ public class BCryptHasher {
      * @param costFactor the log2 cost factor to use
      */
     public BCryptHasher(String version, int costFactor) {
+        if (!"2a".equals(version) && !"2b".equals(version) && !"2y".equals(version)) {
+            throw new IllegalArgumentException("Unsupported BCrypt version: " + version);
+        }
+        if (costFactor < MIN_COST_FACTOR || costFactor > MAX_COST_FACTOR) {
+            throw new IllegalArgumentException("BCrypt cost factor must be between " + MIN_COST_FACTOR
+                + " and " + MAX_COST_FACTOR);
+        }
         this.version = version;
         this.costFactor = costFactor;
     }
 
     public HashedPassword hash(String password) {
         byte[] salt = new byte[BYTES_IN_SALT];
-        new SecureRandom().nextBytes(salt);
-        String hash = OpenBSDBCrypt.generate(version, password.toCharArray(), salt, costFactor);
-        return new HashedPassword(hash);
+        char[] passwordChars = password.toCharArray();
+        try {
+            new SecureRandom().nextBytes(salt);
+            String hash = OpenBSDBCrypt.generate(version, passwordChars, salt, costFactor);
+            return new HashedPassword(hash);
+        } finally {
+            Arrays.fill(passwordChars, '\0');
+            Arrays.fill(salt, (byte) 0);
+        }
     }
 
     public String hashWithRawSalt(String password, byte[] rawSalt) {
-        return OpenBSDBCrypt.generate(version, password.toCharArray(), rawSalt, costFactor);
+        char[] passwordChars = password.toCharArray();
+        try {
+            return OpenBSDBCrypt.generate(version, passwordChars, rawSalt, costFactor);
+        } finally {
+            Arrays.fill(passwordChars, '\0');
+        }
     }
 
     /**
@@ -49,10 +69,25 @@ public class BCryptHasher {
      * @return true if the password matches the hash, false otherwise
      */
     public static boolean comparePassword(String password, String hash) {
-        if (fr.xephi.authme.security.HashUtils.isValidBcryptHash(hash)) {
-            return OpenBSDBCrypt.checkPassword(hash, password.toCharArray());
+        if (!fr.xephi.authme.security.HashUtils.isValidBcryptHash(hash)
+            || !(hash.startsWith("$2a$") || hash.startsWith("$2b$") || hash.startsWith("$2y$"))) {
+            return false;
         }
-        return false;
+        if (!hash.substring(4, 6).matches("[0-9]{2}")) {
+            return false;
+        }
+        int cost = Integer.parseInt(hash.substring(4, 6));
+        if (cost < MIN_COST_FACTOR || cost > MAX_COST_FACTOR) {
+            return false;
+        }
+        char[] passwordChars = password.toCharArray();
+        try {
+            return OpenBSDBCrypt.checkPassword(hash, passwordChars);
+        } catch (IllegalArgumentException e) {
+            return false;
+        } finally {
+            Arrays.fill(passwordChars, '\0');
+        }
     }
 
     /**

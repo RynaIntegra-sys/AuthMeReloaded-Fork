@@ -136,17 +136,22 @@ public class PremiumHandshake<T> {
 
     private static int findSignedProtocolVersion(Agreement agreement, byte[] signature, int reportedProtocolVersion)
         throws GeneralSecurityException {
+        if (reportedProtocolVersion < 0) {
+            throw new GeneralSecurityException("Invalid negative client protocol version");
+        }
         if (agreement.isSignedWith(reportedProtocolVersion, signature)) {
             return reportedProtocolVersion;
         }
-        for (int distance = 1; distance <= Math.max(reportedProtocolVersion, PROTOCOL_SEARCH_RANGE); distance++) {
-            int newer = reportedProtocolVersion + distance;
-            if (distance <= PROTOCOL_SEARCH_RANGE && agreement.isSignedWith(newer, signature)) {
-                return newer;
+        // The compatibility search is intentionally bounded to a fixed window. The reported version
+        // comes from the remote handshake and must never control the amount of CPU spent here.
+        for (int distance = 1; distance <= PROTOCOL_SEARCH_RANGE; distance++) {
+            long newer = (long) reportedProtocolVersion + distance;
+            if (newer <= Integer.MAX_VALUE && agreement.isSignedWith((int) newer, signature)) {
+                return (int) newer;
             }
-            int older = reportedProtocolVersion - distance;
-            if (older >= 0 && agreement.isSignedWith(older, signature)) {
-                return older;
+            long older = (long) reportedProtocolVersion - distance;
+            if (older >= 0 && agreement.isSignedWith((int) older, signature)) {
+                return (int) older;
             }
         }
         throw new GeneralSecurityException("Key exchange signature mismatch");

@@ -51,7 +51,8 @@ public final class HooksSettings implements SettingsHolder {
     public static final Property<List<String>> MYSQL_OTHER_USERNAME_COLS =
         newListProperty("ExternalBoardOptions.mySQLOtherUsernameColumns");
 
-    @Comment("How much log2 rounds needed in BCrypt (do not change if you do not know what it does)")
+    @Comment({"BCrypt cost factor (log2 rounds). Supported range: 4-16.",
+        "Higher values increase verification time.", "Change only if you understand the impact."})
     public static final Property<Integer> BCRYPT_LOG2_ROUND =
         newProperty("ExternalBoardOptions.bCryptLog2Round", 12);
 

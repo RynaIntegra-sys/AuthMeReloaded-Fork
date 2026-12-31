@@ -29,16 +29,30 @@ public class Pbkdf2 extends AbstractPbkdf2 {
 
     @Override
     public boolean comparePassword(String password, HashedPassword hashedPassword, String unusedName) {
-        String[] line = hashedPassword.getHash().split("\\$");
-        if (line.length != 4) {
+        String encoded = hashedPassword.getHash();
+        if (encoded == null || encoded.length() > 256) {
+            return false;
+        }
+        String[] line = encoded.split("\\$", -1);
+        if (line.length != 4 || !"pbkdf2_sha256".equals(line[0])
+            || !line[3].matches("[0-9a-fA-F]{128}")) {
             return false;
         }
         Integer iterations = Ints.tryParse(line[1]);
-        if (iterations == null) {
-            logger.warning("Cannot read number of rounds for Pbkdf2: '" + line[1] + "'");
+        if (iterations == null || !isValidIterationCount(iterations)) {
             return false;
         }
-        return verifyKey(password, line[2].getBytes(), iterations, Hex.decode(line[3]));
+        byte[] expectedKey = null;
+        try {
+            expectedKey = Hex.decode(line[3]);
+            return verifyKey(password, line[2].getBytes(), iterations, expectedKey);
+        } catch (IllegalArgumentException e) {
+            return false;
+        } finally {
+            if (expectedKey != null) {
+                java.util.Arrays.fill(expectedKey, (byte) 0);
+            }
+        }
     }
 
     @Override

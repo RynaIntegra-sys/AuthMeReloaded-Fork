@@ -22,8 +22,6 @@ import static fr.xephi.authme.message.MessagePathHelper.DEFAULT_LANGUAGE;
  */
 public abstract class AbstractMessageFileHandler implements Reloadable {
 
-    private static final FileConfiguration UNAVAILABLE = new YamlConfiguration();
-
     private final ConsoleLogger logger = ConsoleLoggerFactory.get(AbstractMessageFileHandler.class);
 
     private final File dataFolder;
@@ -105,11 +103,11 @@ public abstract class AbstractMessageFileHandler implements Reloadable {
      * @return the message, or {@code null} if not available
      */
     public String getMessageIfExists(String key, String language) {
-        if (language == null || language.equals(getLanguage())) {
+        if (language == null || language.equals(getLanguage()) || !MessagePathHelper.isValidLanguageCode(language)) {
             return getMessageIfExists(key);
         }
         FileConfiguration config = languageCache.computeIfAbsent(language, this::loadLanguageConfiguration);
-        if (config == UNAVAILABLE) {
+        if (config == null) {
             return getMessageIfExists(key);
         }
         String message = config.getString(key);
@@ -125,11 +123,11 @@ public abstract class AbstractMessageFileHandler implements Reloadable {
      * @return the message
      */
     public String getMessage(String key, String language) {
-        if (language == null || language.equals(getLanguage())) {
+        if (language == null || language.equals(getLanguage()) || !MessagePathHelper.isValidLanguageCode(language)) {
             return getMessage(key);
         }
         FileConfiguration config = languageCache.computeIfAbsent(language, this::loadLanguageConfiguration);
-        if (config == UNAVAILABLE) {
+        if (config == null) {
             return getMessage(key);
         }
         String message = config.getString(key);
@@ -137,12 +135,15 @@ public abstract class AbstractMessageFileHandler implements Reloadable {
     }
 
     private FileConfiguration loadLanguageConfiguration(String language) {
+        if (!MessagePathHelper.isValidLanguageCode(language)) {
+            return null;
+        }
         String filePath = createFilePath(language);
         File file = new File(dataFolder, filePath);
         if (!file.exists() && FileUtils.getResourceFromJar(filePath) != null) {
             FileUtils.copyFileFromResource(file, filePath);
         }
-        return file.exists() ? YamlConfiguration.loadConfiguration(file) : UNAVAILABLE;
+        return file.exists() ? YamlConfiguration.loadConfiguration(file) : null;
     }
 
     /**

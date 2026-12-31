@@ -114,3 +114,6 @@ nb-configuration.xml
 ### Git ###
 # Don't exclude the .gitignore itself
 !.gitignore
+
+# AuthMe TOTP encryption key (never commit installation secrets)
+totp-encryption.key

@@ -1,6 +1,7 @@
 package fr.xephi.authme.service;
 
 import fr.xephi.authme.initialization.HasCleanup;
+import fr.xephi.authme.security.HashUtils;
 import fr.xephi.authme.initialization.SettingsDependent;
 import fr.xephi.authme.settings.Settings;
 import fr.xephi.authme.settings.properties.SecuritySettings;
@@ -59,10 +60,22 @@ public class RecoveryCodeService implements SettingsDependent, HasCleanup {
      * @param code the code to check
      * @return true if the code matches and has not expired, false otherwise
      */
-    public boolean isCodeValid(String player, String code) {
+    public synchronized boolean isCodeValid(String player, String code) {
         String storedCode = recoveryCodes.get(player);
+        int triesLeft = playerTries.get(player);
+        if (storedCode == null || triesLeft <= 0) {
+            return false;
+        }
+
         playerTries.decrement(player);
-        return storedCode != null && storedCode.equals(code);
+        boolean validFormat = code != null && code.length() == recoveryCodeLength && code.matches("[0-9a-fA-F]+");
+        if (validFormat && HashUtils.isEqual(storedCode, code)) {
+            // Recovery codes are one-time credentials. Consume inside the synchronized check
+            // so concurrent requests cannot both authorize password recovery.
+            removeCode(player);
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -101,6 +114,7 @@ public class RecoveryCodeService implements SettingsDependent, HasCleanup {
         recoveryCodeExpiration = settings.getProperty(SecuritySettings.RECOVERY_CODE_HOURS_VALID);
         recoveryCodeMaxTries = settings.getProperty(SecuritySettings.RECOVERY_CODE_MAX_TRIES);
         recoveryCodes.setExpiration(recoveryCodeExpiration, TimeUnit.HOURS);
+        playerTries.setExpiration(recoveryCodeExpiration, TimeUnit.HOURS);
     }
 
     @Override

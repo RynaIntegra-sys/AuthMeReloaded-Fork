@@ -20,6 +20,8 @@ import org.bukkit.entity.Player;
 
 import javax.inject.Inject;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Locale;
 
 /**
@@ -28,6 +30,7 @@ import java.util.Locale;
 public class TotpCodeCommand extends PlayerCommand {
 
     private static final int MAX_TOTP_ATTEMPTS = 3;
+    private final Set<String> totpAttemptsInProgress = ConcurrentHashMap.newKeySet();
 
     private final ConsoleLogger logger = ConsoleLoggerFactory.get(TotpCodeCommand.class);
 
@@ -70,7 +73,17 @@ public class TotpCodeCommand extends PlayerCommand {
 
         LimboPlayer limbo = limboService.getLimboPlayer(player);
         if (limbo != null && limbo.getState() == LimboPlayerState.TOTP_REQUIRED) {
-            processCode(player, auth, limbo, arguments.get(0));
+            String name = player.getName().toLowerCase(Locale.ROOT);
+            // Serialize TOTP submissions so concurrent packets cannot bypass the per-limbo attempt limit
+            // or trigger duplicate successful-login side effects.
+            if (!totpAttemptsInProgress.add(name)) {
+                return;
+            }
+            try {
+                processCode(player, auth, limbo, arguments.get(0));
+            } finally {
+                totpAttemptsInProgress.remove(name);
+            }
         } else {
             logger.debug(() -> "Aborting TOTP check for player '" + player.getName()
                 + "'. Invalid limbo state: " + (limbo == null ? "no limbo" : limbo.getState()));

@@ -50,6 +50,11 @@ public final class SessionKeyExchange {
     }
 
     public static PublicKey parsePublicKey(byte[] encoded) throws GeneralSecurityException {
+        // An X25519 SubjectPublicKeyInfo encoding is exactly 44 bytes. Reject oversized or truncated
+        // values before handing attacker-controlled data to the ASN.1 key parser.
+        if (encoded == null || encoded.length != 44) {
+            throw new GeneralSecurityException("Invalid X25519 public key encoding length");
+        }
         PublicKey key = KeyFactory.getInstance(KEY_ALGORITHM).generatePublic(new X509EncodedKeySpec(encoded));
         if (!(key instanceof XECPublicKey xecKey)
             || !(xecKey.getParams() instanceof NamedParameterSpec spec)
@@ -98,9 +103,23 @@ public final class SessionKeyExchange {
         agreement.init(serverKeyPair.getPrivate());
         agreement.doPhase(clientKey, true);
         byte[] sharedSecret = agreement.generateSecret();
+        int nonZero = 0;
+        for (byte value : sharedSecret) {
+            nonZero |= value;
+        }
+        if (nonZero == 0) {
+            Arrays.fill(sharedSecret, (byte) 0);
+            throw new GeneralSecurityException("X25519 produced an all-zero shared secret");
+        }
 
         byte[] hkdfSalt = ByteBuffer.allocate(Long.BYTES + SALT.length).putLong(salt).put(SALT).array();
-        byte[] prk = hmac(hkdfSalt, sharedSecret);
+        byte[] prk;
+        try {
+            prk = hmac(hkdfSalt, sharedSecret);
+        } finally {
+            Arrays.fill(sharedSecret, (byte) 0);
+            Arrays.fill(hkdfSalt, (byte) 0);
+        }
         String authParams = "a=" + serverName + ";b=" + clientName;
         byte[] authKey = expand(prk, "authenticate;" + authParams, 32);
         byte[] integrityKey = expand(prk, "verify;" + authParams, 32);
@@ -113,6 +132,7 @@ public final class SessionKeyExchange {
         auth.update(SEPARATOR);
         auth.update(clientPublic);
         String serverId = base32Hex(Arrays.copyOf(auth.doFinal(), 25));
+        Arrays.fill(authKey, (byte) 0);
 
         ByteArrayOutputStream suffix = new ByteArrayOutputStream();
         suffix.write(SEPARATOR);
@@ -210,7 +230,8 @@ public final class SessionKeyExchange {
          * @throws GeneralSecurityException if the MAC cannot be computed
          */
         public boolean isSignedWith(int protocolVersion, byte[] signature) throws GeneralSecurityException {
-            return MessageDigest.isEqual(integrityDigest(protocolVersion), signature);
+            return signature != null && signature.length == 32
+                && MessageDigest.isEqual(integrityDigest(protocolVersion), signature);
         }
 
         /**

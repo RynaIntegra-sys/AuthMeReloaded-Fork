@@ -138,7 +138,7 @@ verification:
 
 # Two-factor authentication
 two_factor:
-  code_created: '&2Серкодыгыз — %code. Сез моннан, %url сылтамасыннан сканлый аласыз'
+  code_created: '&2Сер кодын %code аутентификатор кушымтасына кулдан кертегез. Көйләү URI-ы: %url'
   confirmation_required: '«/2fa confirm <код>» кулланып, кодыгызны раслагызчы'
   code_required: '«/2fa code <код>» кулланып, кодыгызны кертегезче'
   already_enabled: 'Сезнең аккаунт өчен ике-адымлы аутентификация кушылды инде!'

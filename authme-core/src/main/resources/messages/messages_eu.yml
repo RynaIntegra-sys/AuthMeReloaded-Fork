@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Zure kode sekretua %code da. Hemen eskaneatu dezakezu: %url'
+    code_created: '&2Sartu %code kode sekretua eskuz autentifikazio-aplikazioan. Konfigurazio-URI: %url'
     confirmation_required: 'Mesedez, berretsi kodea ondorengoa erabilita: /2fa confirm <kodea>'
     code_required: 'Mesedez, bidali zure bi faktoreko autentikazio kodea ondorengoa erabilita: /2fa code <kodea>'
     already_enabled: 'Dagoeneko badaukazu bi faktoreko autentikazioa aktibatuta!'

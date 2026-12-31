@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Je geheime code is %code. Je kunt hem scannen op %url'
+    code_created: '&2Voer de geheime code %code handmatig in je authenticator-app in. Instellings-URI: %url'
     confirmation_required: 'Verifieer alsjeblieft je code met /2fa confirm <code>'
     code_required: 'Stuur alsjeblieft je twee-factor authenticatie code met /2fa code <code>'
     already_enabled: 'Twee-factor authenticatie is al aangezet voor jouw account!'

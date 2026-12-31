@@ -142,7 +142,7 @@ verification:
 
 # Verificação em duas etapas
 two_factor:
-    code_created: '&2O seu código secreto é %code. Você pode verificá-lo aqui %url'
+    code_created: '&2Insira manualmente o código secreto %code no seu aplicativo autenticador. URI de configuração: %url'
     confirmation_required: 'Confirme seu código com /2fa confirm <código>'
     code_required: 'Registre o seu código de verificação em duas etapas com /2fa code <código>'
     already_enabled: 'A verificação em duas etapas já está ativada nesta conta!'

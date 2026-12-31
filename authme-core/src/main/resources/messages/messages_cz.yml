@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Tvůj tajný kód je %code. Můžeš ho oskenovat zde %url'
+    code_created: '&2Zadej tajný kód %code ručně do autentizační aplikace. Nastavovací URI: %url'
     confirmation_required: 'Prosím, potvrď svůj kód příkazem /2fa confirm <code>'
     code_required: 'Prosím, zadej kód dvoufaktorového ověření příkazem /2fa code <code>'
     already_enabled: 'Dvoufaktorové ověření je již zapnuté pro tomto účtu.'

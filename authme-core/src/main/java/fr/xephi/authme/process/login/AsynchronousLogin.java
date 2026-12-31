@@ -20,6 +20,7 @@ import fr.xephi.authme.permission.AdminPermission;
 import fr.xephi.authme.permission.PlayerPermission;
 import fr.xephi.authme.permission.PlayerStatePermission;
 import fr.xephi.authme.platform.DialogAdapter;
+import fr.xephi.authme.platform.DialogWindowSpec;
 import fr.xephi.authme.process.AsynchronousProcess;
 import fr.xephi.authme.process.SyncProcessManager;
 import fr.xephi.authme.security.PasswordSecurity;
@@ -44,6 +45,8 @@ import org.bukkit.entity.Player;
 
 import javax.inject.Inject;
 import java.util.ArrayList;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
 import java.util.Locale;
 
@@ -53,6 +56,7 @@ import java.util.Locale;
 public class AsynchronousLogin implements AsynchronousProcess {
     
     private final ConsoleLogger logger = ConsoleLoggerFactory.get(AsynchronousLogin.class);
+    private final Set<String> loginAttemptsInProgress = ConcurrentHashMap.newKeySet();
 
     @Inject
     private DataSource dataSource;
@@ -109,21 +113,31 @@ public class AsynchronousLogin implements AsynchronousProcess {
      * @param password the password to log in with
      */
     public void login(Player player, String password) {
-        PlayerAuth auth = getPlayerAuth(player);
-        if (auth != null && checkPlayerInfo(player, auth, password)) {
-            if (auth.getTotpKey() != null) {
-                LimboPlayer limbo = limboService.getLimboPlayer(player);
-                if (limbo == null) {
-                    service.send(player, MessageKey.LOGIN_MESSAGE);
-                    return;
+        String name = player.getName().toLowerCase(Locale.ROOT);
+        // A player can submit several /login commands before the first password hash completes.
+        // Serialize attempts per account to avoid parallel expensive hashes and duplicate login side effects.
+        if (!loginAttemptsInProgress.add(name)) {
+            return;
+        }
+        try {
+            PlayerAuth auth = getPlayerAuth(player);
+            if (auth != null && checkPlayerInfo(player, auth, password)) {
+                if (auth.getTotpKey() != null) {
+                    LimboPlayer limbo = limboService.getLimboPlayer(player);
+                    if (limbo == null) {
+                        service.send(player, MessageKey.LOGIN_MESSAGE);
+                        return;
+                    }
+                    limboService.resetMessageTask(player, LimboMessageType.TOTP_CODE);
+                    limbo.setState(LimboPlayerState.TOTP_REQUIRED);
+                    showTotpDialogIfEnabled(player);
+                    // TODO #1141: Check if we should check limbo state before processing password
+                } else {
+                    performLogin(player, auth);
                 }
-                limboService.resetMessageTask(player, LimboMessageType.TOTP_CODE);
-                limbo.setState(LimboPlayerState.TOTP_REQUIRED);
-                showTotpDialogIfEnabled(player);
-                // TODO #1141: Check if we should check limbo state before processing password
-            } else {
-                performLogin(player, auth);
             }
+        } finally {
+            loginAttemptsInProgress.remove(name);
         }
     }
 
@@ -277,7 +291,32 @@ public class AsynchronousLogin implements AsynchronousProcess {
             } else if (emailService.hasAllInformation() && !Utils.isEmailEmpty(auth.getEmail())) {
                 service.send(player, MessageKey.FORGOT_PASSWORD_MESSAGE);
             }
+            showLoginDialogAfterFailedAttempt(player);
         }
+    }
+
+    /**
+     * Reopens the graphical login dialog after a failed command-template submission. Paper closes
+     * command-template dialogs after dispatching the command, so without this the player silently
+     * falls back to chat after one incorrect password.
+     */
+    private void showLoginDialogAfterFailedAttempt(Player player) {
+        boolean dialogEnabled = service.getProperty(RegistrationSettings.USE_DIALOG_UI)
+            || service.getProperty(RegistrationSettings.USE_PREJOIN_DIALOG_UI);
+        if (!dialogEnabled || !dialogStateService.isDialogOpen(player) || !dialogAdapter.isDialogSupported()) {
+            return;
+        }
+
+        bukkitService.runTaskLater(player, () -> {
+            if (!player.isOnline() || playerCache.isAuthenticated(player.getName())
+                || loginCaptchaManager.isCaptchaRequired(player.getName())) {
+                return;
+            }
+            DialogWindowSpec dialog = dialogWindowService.createLoginDialog(player)
+                .withBody(service.retrieveSingleMessage(player, MessageKey.WRONG_PASSWORD));
+            dialogAdapter.showLoginDialog(player, dialog);
+            dialogStateService.markDialogOpen(player);
+        }, 1L);
     }
 
     private void showTotpDialogIfEnabled(Player player) {

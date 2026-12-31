@@ -2,7 +2,9 @@ package fr.xephi.authme.message.updater;
 
 import ch.jalu.configme.exception.ConfigMeException;
 import ch.jalu.configme.resource.PropertyReader;
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -108,7 +110,9 @@ final class MessageMigraterPropertyReader implements PropertyReader {
 
     private static Map<String, Object> readStreamToMap(InputStream inputStream) {
         try (InputStreamReader isr = new InputStreamReader(inputStream, CHARSET)) {
-            Object obj = new Yaml().load(isr);
+            // Message files are data, not trusted Java object graphs. SafeConstructor prevents
+            // arbitrary class instantiation from YAML global tags during migration.
+            Object obj = new Yaml(new SafeConstructor(new LoaderOptions())).load(isr);
             return obj == null ? new HashMap<>() : (Map<String, Object>) obj;
         } catch (IOException e) {
             throw new ConfigMeException("Could not read stream", e);

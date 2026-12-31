@@ -138,7 +138,7 @@ verification:
 
 # Two-factor authentication
 two_factor:
-  code_created: '&2Your secret code is %code. You can scan it from here %url'
+  code_created: '&2Your secret code is %code. Add it manually in your authenticator app using this setup URI: %url'
   confirmation_required: 'Please confirm your code with /2fa confirm <code>'
   code_required: 'Please submit your two-factor authentication code with /2fa code <code>'
   already_enabled: 'Two-factor authentication is already enabled for your account!'

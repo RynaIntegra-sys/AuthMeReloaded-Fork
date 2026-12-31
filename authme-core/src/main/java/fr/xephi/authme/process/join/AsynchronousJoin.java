@@ -310,7 +310,15 @@ public class AsynchronousJoin implements AsynchronousProcess {
             if (!player.isOnline() || playerCache.isAuthenticated(player.getName())) {
                 return;
             }
-            limboService.createLimboPlayer(player, isAuthAvailable);
+            // A pre-join dialog has already collected credentials. Do not start the recurring
+            // chat prompt while those credentials are being processed; otherwise players see a
+            // second registration/login request immediately after completing the graphical flow.
+            boolean credentialsSubmitted = pendingRegistration != null || pendingLoginPassword != null;
+            if (credentialsSubmitted) {
+                limboService.createLimboPlayer(player, isAuthAvailable, false);
+            } else {
+                limboService.createLimboPlayer(player, isAuthAvailable);
+            }
 
             player.setNoDamageTicks(registrationTimeout);
             if (pluginHookService.isEssentialsAvailable() && service.getProperty(HooksSettings.USE_ESSENTIALS_MOTD)) {

@@ -8,6 +8,7 @@ import fr.xephi.authme.data.auth.PlayerAuth;
 import fr.xephi.authme.datasource.columnshandler.AuthMeColumns;
 import fr.xephi.authme.datasource.columnshandler.AuthMeColumnsHandler;
 import fr.xephi.authme.security.crypts.HashedPassword;
+import fr.xephi.authme.security.totp.TotpSecretEncryption;
 
 import java.sql.SQLException;
 import java.util.Collections;
@@ -26,6 +27,26 @@ import static fr.xephi.authme.datasource.SqlDataSourceUtils.logSqlException;
 public abstract class AbstractSqlDataSource implements DataSource {
 
     protected AuthMeColumnsHandler columnsHandler;
+    private TotpSecretEncryption totpSecretEncryption;
+
+    /** Configures encryption for TOTP secrets before the data source is exposed to services. */
+    public final void setTotpSecretEncryption(TotpSecretEncryption encryption) {
+        this.totpSecretEncryption = encryption;
+    }
+
+    protected final String encryptTotpSecret(String secret) {
+        if (totpSecretEncryption == null) {
+            throw new IllegalStateException("TOTP secret encryption has not been initialized");
+        }
+        return totpSecretEncryption.encrypt(secret);
+    }
+
+    protected final String decryptTotpSecret(String secret) {
+        if (totpSecretEncryption == null) {
+            throw new IllegalStateException("TOTP secret encryption has not been initialized");
+        }
+        return totpSecretEncryption.decrypt(secret);
+    }
 
     @Override
     public boolean isAuthAvailable(String user) {

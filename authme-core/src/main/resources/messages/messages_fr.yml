@@ -187,7 +187,7 @@ time:
 
 # Identification à deux facteurs
 two_factor:
-    code_created: '&aVotre code secret est &2%code&a. Vous pouvez le scanner depuis &2%url'
+    code_created: '&2Saisissez manuellement le code secret %code dans votre application d’authentification. URI de configuration : %url'
     confirmation_required: 'Veuillez confirmer votre code secret en écrivant "/2fa confirm <Code>"'
     code_required: 'Veuillez indiquer votre code secret en écrivant "/2fa code <Code>"'
     already_enabled: '&aL''authentification à double facteur est déjà active !'

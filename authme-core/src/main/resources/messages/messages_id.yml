@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Kode rahasiamu adalah %code. Kamu dapat memindainya di %url'
+    code_created: '&2Masukkan kode rahasia %code secara manual ke aplikasi autentikator Anda. URI penyiapan: %url'
     confirmation_required: 'Tolong konfirmasi kodemu dengan /2fa confirm <code>'
     code_required: 'Mohon kirimkan kode dari autentikasi dua langkah dengan /2fa code <code>'
     already_enabled: 'Autentikasi dua langkah sudah diaktifkan untuk akunmu!'

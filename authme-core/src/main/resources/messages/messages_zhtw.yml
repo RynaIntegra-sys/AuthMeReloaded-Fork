@@ -186,7 +186,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&b【AuthMe】&b您的登入金鑰為&9「%c%code&9」&b，掃描連結為：&c %url'
+    code_created: '&2請在驗證器應用程式中手動輸入秘密代碼 %code。設定 URI：%url'
     confirmation_required: '&b【AuthMe】&6請使用 /2fa confirm <驗證碼> 來確認雙重驗證。'
     code_required: '&b【AuthMe】&c請使用 /2fa code <驗證碼> 來完成驗證。'
     already_enabled: '&b【AuthMe】&c雙重驗證已經開啟。'

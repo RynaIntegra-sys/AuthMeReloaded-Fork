@@ -1,7 +1,5 @@
 package fr.xephi.authme.security.totp;
 
-import com.google.common.collect.HashBasedTable;
-import com.google.common.collect.Table;
 import com.google.common.primitives.Ints;
 import com.warrenstrange.googleauth.GoogleAuthenticator;
 import com.warrenstrange.googleauth.GoogleAuthenticatorKey;
@@ -14,9 +12,10 @@ import fr.xephi.authme.settings.properties.PluginSettings;
 import org.bukkit.entity.Player;
 
 import javax.inject.Inject;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 import static fr.xephi.authme.util.Utils.MILLIS_PER_MINUTE;
 
@@ -29,7 +28,7 @@ public class TotpAuthenticator implements HasCleanup {
 
     private final IGoogleAuthenticator authenticator;
     private final Settings settings;
-    private final Table<String, Integer, Long> usedCodes = HashBasedTable.create();
+    private final ConcurrentMap<String, Long> usedCodes = new ConcurrentHashMap<>();
 
     @Inject
     TotpAuthenticator(Settings settings) {
@@ -59,12 +58,16 @@ public class TotpAuthenticator implements HasCleanup {
     public boolean checkCode(String playerName, String totpKey, String inputCode) {
         String nameLower = playerName.toLowerCase(Locale.ROOT);
         Integer totpCode = Ints.tryParse(inputCode);
-        if (totpCode != null && !usedCodes.contains(nameLower, totpCode)
-            && authenticator.authorize(totpKey, totpCode)) {
-            usedCodes.put(nameLower, totpCode, System.currentTimeMillis());
-            return true;
+        if (totpCode == null) {
+            return false;
         }
-        return false;
+        String usedCodeKey = nameLower + '\0' + totpCode;
+        if (usedCodes.containsKey(usedCodeKey) || !authenticator.authorize(totpKey, totpCode)) {
+            return false;
+        }
+        // Authentication may run concurrently on async command threads. putIfAbsent makes
+        // consuming a time-based code atomic, so only one request can accept the same code.
+        return usedCodes.putIfAbsent(usedCodeKey, System.currentTimeMillis()) == null;
     }
 
     public TotpGenerationResult generateTotpKey(Player player) {
@@ -72,33 +75,40 @@ public class TotpAuthenticator implements HasCleanup {
         // The otpauth label is "issuer:account", so the issuer must not contain a colon
         String issuer = settings.getProperty(PluginSettings.SERVER_NAME).replace(':', '-');
         String otpAuthUrl = GoogleAuthenticatorQRGenerator.getOtpAuthTotpURL(issuer, player.getName(), credentials);
-        String qrCodeUrl = "https://api.qrserver.com/v1/create-qr-code/?data="
-            + URLEncoder.encode(otpAuthUrl, StandardCharsets.UTF_8)
-            + "&size=200x200&ecc=M&margin=10";
-        return new TotpGenerationResult(credentials.getKey(), qrCodeUrl);
+        // Never send TOTP secrets to a third-party QR service. Return the otpauth URI so the
+        // player can enter it manually or open it with a compatible authenticator app.
+        return new TotpGenerationResult(credentials.getKey(), otpAuthUrl);
     }
 
     @Override
     public void performCleanup() {
         long threshold = System.currentTimeMillis() - CODE_RETENTION_MINUTES * MILLIS_PER_MINUTE;
-        usedCodes.values().removeIf(value -> value < threshold);
+        usedCodes.entrySet().removeIf(entry -> entry.getValue() < threshold);
     }
 
     public static final class TotpGenerationResult {
         private final String totpKey;
-        private final String authenticatorQrCodeUrl;
+        private final String otpAuthUri;
 
-        public TotpGenerationResult(String totpKey, String authenticatorQrCodeUrl) {
+        public TotpGenerationResult(String totpKey, String otpAuthUri) {
             this.totpKey = totpKey;
-            this.authenticatorQrCodeUrl = authenticatorQrCodeUrl;
+            this.otpAuthUri = otpAuthUri;
         }
 
         public String getTotpKey() {
             return totpKey;
         }
 
+        public String getOtpAuthUri() {
+            return otpAuthUri;
+        }
+
+        /**
+         * @deprecated The value is an {@code otpauth://} URI, not a QR code URL.
+         */
+        @Deprecated
         public String getAuthenticatorQrCodeUrl() {
-            return authenticatorQrCodeUrl;
+            return otpAuthUri;
         }
     }
 }

@@ -183,7 +183,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Кода е %code. Можете да го проверите от тук: %url'
+    code_created: '&2Въведете тайния код %code ръчно в приложението за удостоверяване. URI за настройка: %url'
     confirmation_required: 'Моля потвърдете Вашият код с команда /2fa confirm <код>'
     code_required: 'Моля изпратете Вашият секретен код с команда /2fa code <код>'
     already_enabled: 'Използването на секретен код е вече включено за Вашият акаунт!'

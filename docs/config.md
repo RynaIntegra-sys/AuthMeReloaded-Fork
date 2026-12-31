@@ -1,5 +1,5 @@
 <!-- AUTO-GENERATED FILE! Do not edit this directly -->
-<!-- File auto-generated on Wed Dec 30 04:49:41 UTC 2026. See authme-tools/src/test/java/tools/docs/config/config.tpl.md -->
+<!-- File auto-generated on Wed Dec 30 17:54:45 UTC 2026. See authme-tools/src/test/java/tools/docs/config/config.tpl.md -->
 
 ## AuthMe Configuration
 The first time you run AuthMe it will create a config.yml file in the plugins/AuthMe folder,
@@ -23,18 +23,23 @@ DataSource:
     mySQLPort: '3306'
     # Connect to MySQL database over SSL
     mySQLUseSSL: true
-    # Verification of server's certificate.
-    # We would not recommend to set this option to false.
-    # Set this option to false at your own risk if and only if you know what you're doing
+    # Verify the database server's certificate chain and hostname.
+    # Disabling this permits unverified TLS and can expose database credentials to interception.
     mySQLCheckServerCertificate: true
-    # Authorize client to retrieve RSA server public key.
-    # Advanced option, ignore if you don't know what it means.
-    mySQLAllowPublicKeyRetrieval: true
+    # Allow retrieval of the MySQL server RSA public key when TLS is disabled.
+    # Keep disabled unless your server requires it.
+    # Without TLS, enabling it can expose credentials to interception.
+    mySQLAllowPublicKeyRetrieval: false
+    # PostgreSQL TLS mode.
+    # Valid values: disable, allow, prefer, require, verify-ca, verify-full.
+    # verify-full encrypts the connection and validates both the certificate chain and hostname.
+    postgreSQLSslMode: verify-full
     # Username to connect to the MySQL database
     mySQLUsername: authme
     # Password to connect to the MySQL database
     mySQLPassword: '12345'
     # Database Name, use with converters or as SQLITE database name
+    # MySQL Connector/J 26.10 requires MySQL Server 8.4 or later.
     mySQLDatabase: authme
     # Table of the database
     mySQLTablename: authme
@@ -95,7 +100,9 @@ ExternalBoardOptions:
     nonActivedUserGroup: -1
     # Other MySQL columns where we need to put the username (case-sensitive)
     mySQLOtherUsernameColumns: []
-    # How much log2 rounds needed in BCrypt (do not change if you do not know what it does)
+    # BCrypt cost factor (log2 rounds). Supported range: 4-16.
+    # Higher values increase verification time.
+    # Change only if you understand the impact.
     bCryptLog2Round: 12
     # phpBB table prefix defined during the phpBB installation process
     phpbbTablePrefix: phpbb_
@@ -273,13 +280,19 @@ settings:
         minPasswordLength: 5
         # Maximum length of password
         passwordMaxLength: 30
-        # Possible values: SHA256, BCRYPT, BCRYPT2Y, PBKDF2, SALTEDSHA512,
-        # MYBB, IPB3, PHPBB, PHPFUSION, SMF, XENFORO, JOOMLA, WBB3, WBB4, MD5VB,
-        # PBKDF2DJANGO, WORDPRESS, WORDPRESS68, ROYALAUTH, ARGON2, CUSTOM
-        # (for developers only). See full list at
+        # Possible values include ARGON2ID, BCRYPT, PBKDF2, SHA256 and legacy formats.
+        # ARGON2ID is recommended for new installations. Add the previous algorithm to legacyHashes
+        # when changing an existing installation so passwords can migrate after successful login.
+        # See the full list at
         # https://github.com/AuthMe/AuthMeReloaded/blob/master/docs/hash_algorithms.md
-        # If you use ARGON2, check that you have the argon2 c library on your system
-        passwordHash: SHA256
+        passwordHash: ARGON2ID
+        argon2:
+            # Argon2id memory cost in KiB (8192-131072). Default: 65536 KiB (64 MiB)
+            memoryKb: 65536
+            # Argon2id iteration count (1-10). Default: 3
+            iterations: 3
+            # Argon2id parallelism (1-4). Default: 1
+            parallelism: 1
         # If a password check fails, AuthMe will also try to check with the following hash methods.
         # Use this setting when you change from one hash method to another.
         # AuthMe will update the password to the new hash. Example:
@@ -617,6 +630,8 @@ Security:
         enableEmailMasking: false
         # Minutes after which a verification code will expire
         verificationCodeExpiration: 10
+        # Maximum number of attempts to enter an email verification code
+        verificationCodeMaxTries: 5
 # Before a user logs in, various properties are temporarily removed from the player,
 # such as OP status, ability to fly, and walk/fly speed.
 # Once the user is logged in, we add back the properties we previously saved.
@@ -692,4 +707,4 @@ To change settings on a running server, save your changes to config.yml and use
 
 ---
 
-This page was automatically generated on the [AuthMe/AuthMeReloaded repository](https://github.com/AuthMe/AuthMeReloaded/tree/master/docs/) on Wed Dec 30 04:49:41 UTC 2026
+This page was automatically generated on the [AuthMe/AuthMeReloaded repository](https://github.com/AuthMe/AuthMeReloaded/tree/master/docs/) on Wed Dec 30 17:54:45 UTC 2026

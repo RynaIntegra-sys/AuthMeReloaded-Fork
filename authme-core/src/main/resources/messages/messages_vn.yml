@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2Mã bí mật của bạn là %code. Bạn có thể quét nó tại đây %url'
+    code_created: '&2Nhập thủ công mã bí mật %code vào ứng dụng xác thực của bạn. URI thiết lập: %url'
     confirmation_required: 'Hãy xác thực mã của bạn bằng lệnh /2fa confirm <mã>'
     code_required: 'Hãy nhập mã xác thực 2 lớp của bạn bằng lệnh /2fa code <mã>'
     already_enabled: 'Xác thực 2 lớp đã được kích hoạt trên tài khoản của bạn!'

@@ -138,7 +138,7 @@ verification:
 
 # Two-factor authentication
 two_factor:
-  code_created: '&2Codul tau secret este %code. Il poti scana de aici %url'
+  code_created: '&2Introdu manual codul secret %code în aplicația de autentificare. URI de configurare: %url'
   confirmation_required: 'Te rugam sa confirmi codul tau cu /2fa confirm <Cod>'
   code_required: 'Te rugam sa trimiti codul tau de autentificare in doi pasi cu /2fa code <Cod>'
   already_enabled: 'Autentificarea in doi pasi este deja activata pentru contul tau!'

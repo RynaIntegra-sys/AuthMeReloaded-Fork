@@ -52,15 +52,26 @@ public final class SecuritySettings implements SettingsHolder {
         newProperty("settings.security.passwordMaxLength", 30);
 
     @Comment({
-        "Possible values: SHA256, BCRYPT, BCRYPT2Y, PBKDF2, SALTEDSHA512,",
-        "MYBB, IPB3, PHPBB, PHPFUSION, SMF, XENFORO, JOOMLA, WBB3, WBB4, MD5VB,",
-        "PBKDF2DJANGO, WORDPRESS, WORDPRESS68, ROYALAUTH, ARGON2, CUSTOM",
-        "(for developers only). See full list at",
-        "https://github.com/AuthMe/AuthMeReloaded/blob/master/docs/hash_algorithms.md",
-        "If you use ARGON2, check that you have the argon2 c library on your system"
+        "Possible values include ARGON2ID, BCRYPT, PBKDF2, SHA256 and legacy formats.",
+        "ARGON2ID is recommended for new installations. Add the previous algorithm to legacyHashes",
+        "when changing an existing installation so passwords can migrate after successful login.",
+        "See the full list at",
+        "https://github.com/AuthMe/AuthMeReloaded/blob/master/docs/hash_algorithms.md"
     })
     public static final Property<HashAlgorithm> PASSWORD_HASH =
-        newProperty(HashAlgorithm.class, "settings.security.passwordHash", HashAlgorithm.SHA256);
+        newProperty(HashAlgorithm.class, "settings.security.passwordHash", HashAlgorithm.ARGON2ID);
+
+    @Comment("Argon2id memory cost in KiB (8192-131072). Default: 65536 KiB (64 MiB)")
+    public static final Property<Integer> ARGON2_MEMORY_KB =
+        newProperty("settings.security.argon2.memoryKb", 65536);
+
+    @Comment("Argon2id iteration count (1-10). Default: 3")
+    public static final Property<Integer> ARGON2_ITERATIONS =
+        newProperty("settings.security.argon2.iterations", 3);
+
+    @Comment("Argon2id parallelism (1-4). Default: 1")
+    public static final Property<Integer> ARGON2_PARALLELISM =
+        newProperty("settings.security.argon2.parallelism", 1);
 
     @Comment({
         "If a password check fails, AuthMe will also try to check with the following hash methods.",
@@ -150,6 +161,10 @@ public final class SecuritySettings implements SettingsHolder {
     @Comment("Minutes after which a verification code will expire")
     public static final Property<Integer> VERIFICATION_CODE_EXPIRATION_MINUTES =
         newProperty("Security.privacy.verificationCodeExpiration", 10);
+
+    @Comment("Maximum number of attempts to enter an email verification code")
+    public static final Property<Integer> VERIFICATION_CODE_MAX_TRIES =
+        newProperty("Security.privacy.verificationCodeMaxTries", 5);
 
     private SecuritySettings() {
     }

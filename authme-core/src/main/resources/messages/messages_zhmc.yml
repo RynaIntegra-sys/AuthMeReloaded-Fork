@@ -184,7 +184,7 @@ time:
 
 # Two-factor authentication
 two_factor:
-    code_created: '&2您的密碼是 %code。您可以從這裡掃描 %url'
+    code_created: '&2请在身份验证器应用中手动输入密钥 %code。设置 URI：%url'
     # TODO confirmation_required: 'Please confirm your code with /2fa confirm <code>'
     # TODO code_required: 'Please submit your two-factor authentication code with /2fa code <code>'
     # TODO already_enabled: 'Two-factor authentication is already enabled for your account!'

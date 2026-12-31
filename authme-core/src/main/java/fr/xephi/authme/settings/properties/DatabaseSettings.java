@@ -31,16 +31,22 @@ public final class DatabaseSettings implements SettingsHolder {
     public static final Property<Boolean> MYSQL_USE_SSL =
         newProperty("DataSource.mySQLUseSSL", true);
 
-    @Comment({"Verification of server's certificate.",
-        "We would not recommend to set this option to false.",
-        "Set this option to false at your own risk if and only if you know what you're doing"})
+    @Comment({"Verify the database server's certificate chain and hostname.",
+        "Disabling this permits unverified TLS and can expose database credentials to interception."})
     public static final Property<Boolean> MYSQL_CHECK_SERVER_CERTIFICATE =
         newProperty( "DataSource.mySQLCheckServerCertificate", true );
 
-    @Comment({"Authorize client to retrieve RSA server public key.",
-        "Advanced option, ignore if you don't know what it means."})
+    @Comment({"Allow retrieval of the MySQL server RSA public key when TLS is disabled.",
+        "Keep disabled unless your server requires it.",
+        "Without TLS, enabling it can expose credentials to interception."})
     public static final Property<Boolean> MYSQL_ALLOW_PUBLIC_KEY_RETRIEVAL =
-        newProperty( "DataSource.mySQLAllowPublicKeyRetrieval", true );
+        newProperty("DataSource.mySQLAllowPublicKeyRetrieval", false);
+
+    @Comment({"PostgreSQL TLS mode.",
+        "Valid values: disable, allow, prefer, require, verify-ca, verify-full.",
+        "verify-full encrypts the connection and validates both the certificate chain and hostname."})
+    public static final Property<String> POSTGRESQL_SSL_MODE =
+        newProperty("DataSource.postgreSQLSslMode", "verify-full");
 
     @Comment("Username to connect to the MySQL database")
     public static final Property<String> MYSQL_USERNAME =
@@ -50,7 +56,8 @@ public final class DatabaseSettings implements SettingsHolder {
     public static final Property<String> MYSQL_PASSWORD =
         newProperty("DataSource.mySQLPassword", "12345");
 
-    @Comment("Database Name, use with converters or as SQLITE database name")
+    @Comment({"Database Name, use with converters or as SQLITE database name",
+        "MySQL Connector/J 26.10 requires MySQL Server 8.4 or later."})
     public static final Property<String> MYSQL_DATABASE =
         newProperty("DataSource.mySQLDatabase", "authme");
 
