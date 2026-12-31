@@ -1,4 +1,7 @@
-# AuthMeReloaded
+# AuthMeReloaded-Fork
+
+> **Fork disclaimer:** AuthMeReloaded-Fork is an independent fork of the official [AuthMeReloaded](https://github.com/AuthMe/AuthMeReloaded) project. It is not the official upstream repository. This fork may contain changes, features, and releases that differ from the official project. The original project and its contributors retain their respective credits and rights.
+
 **"The best authentication plugin for the Bukkit modding API!"**
 
 <img src="wallpaper.png?raw=true" alt="AuthMeLogo"/>
@@ -29,6 +32,7 @@ You can also create your own translation file and, if you want, you can share it
   <li><strong>E-Mail Recovery System!</strong></li>
   <li>Username spoofing protection.</li>
   <li>Countries Whitelist/Blacklist! <a href="https://dev.maxmind.com/geoip/legacy/codes/iso3166/">(country codes)</a></li>
+  <li>IP blacklist and whitelist with IPv4, IPv6, CIDR networks, and expiring blacklist entries across Bukkit servers, BungeeCord, and Velocity</li>
   <li><strong>Built-in AntiBot System!</strong></li>
   <li><strong>ForceLogin Feature: Admins can login with all account via console command!</strong></li>
   <li><strong>Avoid the "Logged in from another location" message!</strong></li>
@@ -72,6 +76,9 @@ The 26.x server artifacts are separate from the existing 1.x artifacts. They are
 #### Configuration
 [How to configure AuthMe](https://github.com/AuthMe/AuthMeReloaded/blob/master/docs/config.md)
 
+#### Player IP and connection history
+[Database schema, IP account counts, and SQL queries](docs/ip-history.md)
+
 #### Dialog UI
 AuthMe can display graphical login/register dialogs instead of chat-based prompts.
 
@@ -104,7 +111,6 @@ Minecraft login phase — no password prompt is ever shown.
 - [How to use the account importers (Auth+, LibreLogin, LimboAuth, nLogin, OpeNLogin, tiAuth)](docs/converters.md)
 - [Website integration](https://github.com/AuthMe/AuthMeReloaded/tree/master/samples/website_integration)
 - Convert between database types (e.g. SQLite to MySQL): `/authme converter sqliteToSql`
-
 
 ## Links and Contacts
 
