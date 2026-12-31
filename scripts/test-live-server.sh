@@ -21,9 +21,12 @@ cleanup() {
     wait "$SERVER_PID" 2>/dev/null || true
   fi
   if command -v docker >/dev/null 2>&1; then
+    if [[ "$PLATFORM" == paper || "$PLATFORM" == folia ]]; then
+      docker exec -u 0 "$CONTAINER_NAME" sh -c 'rm -rf /data/* /data/.[!.]* /data/..?*' >/dev/null 2>&1 || true
+    fi
     docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
   fi
-  rm -rf "$WORK_DIR"
+  rm -rf "$WORK_DIR" 2>/dev/null || true
 }
 trap cleanup EXIT
 
