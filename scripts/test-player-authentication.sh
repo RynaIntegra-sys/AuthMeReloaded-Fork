@@ -36,7 +36,9 @@ docker run -d --name "$CONTAINER_NAME" --network host \
   -e MEMORY=2G -e ONLINE_MODE=FALSE -e SERVER_PORT=25565 \
   -v "$WORK_DIR:/data" itzg/minecraft-server:java21-jdk >/dev/null
 deadline=$((SECONDS + TIMEOUT_SECONDS))
-until docker logs "$CONTAINER_NAME" 2>&1 | grep -Eq 'Done \('; do
+# Do not use grep -q here: with pipefail it closes the pipe early, causing
+# docker logs to receive SIGPIPE and making a successful match look failed.
+until docker logs "$CONTAINER_NAME" 2>&1 | grep -E 'Done \(' >/dev/null; do
   state="$(docker inspect --format '{{.State.Status}}' "$CONTAINER_NAME" 2>/dev/null || true)"
   if [[ "$state" != running ]]; then
     docker logs "$CONTAINER_NAME" 2>&1
