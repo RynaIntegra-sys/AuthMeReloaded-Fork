@@ -22,7 +22,7 @@ This page documents the main build, test, and tooling commands used in this repo
   - `authme-paper-26`
   - `authme-folia-26`
   - `authme-velocity-26`
-- Maven 3.8.8+
+- The included Maven Wrapper pins Maven 3.9.12; a separate Maven installation is not required.
 
 Maven activates the `java21-modules` and `java25-modules` profiles based on the JDK running Maven. A JDK 25 build includes the base, Java 21, and Java 25 modules. A JDK 21 build does not compile the Java 25 modules.
 
@@ -32,35 +32,35 @@ From the repository root:
 
 ```bash
 # Build all modules supported by the active JDK
-mvn clean package
+./mvnw clean package
 
 # Build without running tests
-mvn clean package -DskipTests
+./mvnw clean package -DskipTests
 
 # Build while skipping long hash tests
-mvn clean package -P skipLongHashTests
+./mvnw clean package -P skipLongHashTests
 
 # Build Java 21 proxy and server modules with their dependencies
-mvn clean package -pl authme-bungee -am
-mvn clean package -pl authme-velocity -am
-mvn clean package -pl authme-paper-common -am
-mvn clean package -pl authme-paper -am
-mvn clean package -pl authme-folia -am
-mvn clean package -pl authme-spigot-1.21 -am
+./mvnw clean package -pl authme-bungee -am
+./mvnw clean package -pl authme-velocity -am
+./mvnw clean package -pl authme-paper-common -am
+./mvnw clean package -pl authme-paper -am
+./mvnw clean package -pl authme-folia -am
+./mvnw clean package -pl authme-spigot-1.21 -am
 
 # Build Minecraft 26.x / Velocity 4 modules (requires JDK 25+)
-mvn clean package -pl authme-spigot-26 -am
-mvn clean package -pl authme-paper-common-26 -am
-mvn clean package -pl authme-paper-26 -am
-mvn clean package -pl authme-folia-26 -am
-mvn clean package -pl authme-velocity-26 -am
+./mvnw clean package -pl authme-spigot-26 -am
+./mvnw clean package -pl authme-paper-common-26 -am
+./mvnw clean package -pl authme-paper-26 -am
+./mvnw clean package -pl authme-folia-26 -am
+./mvnw clean package -pl authme-velocity-26 -am
 
 # Build without generating Javadoc
-mvn clean package -P skipJavadocGeneration
+./mvnw clean package -P skipJavadocGeneration
 ```
 
 On JDK 21+, the root Maven build configures an aggregate Javadoc execution under
-`target/site/apidocs`. It runs with the same JDK that launches Maven and is configured with
+`target/reports/apidocs`. It runs with the same JDK that launches Maven and is configured with
 Javadoc source level 21. On JDK 25+, both the Java 21 and Java 25 module profiles are active;
 however, the aggregate Javadoc configuration remains at source level 21. Do not treat this
 aggregate output as Java 25 API documentation for the Minecraft 26.x / Velocity 4 modules.
@@ -69,35 +69,45 @@ aggregate output as Java 25 API documentation for the Minecraft 26.x / Velocity 
 
 ```bash
 # Run tests in authme-core
-mvn test -pl authme-core
+./mvnw test -pl authme-core
 
 # Run tests in authme-bungee
-mvn test -pl authme-bungee -am
+./mvnw test -pl authme-bungee -am
 
 # Run tests in authme-velocity
-mvn test -pl authme-velocity -am
+./mvnw test -pl authme-velocity -am
 
 # Run tests in Paper-derived modules
-mvn test -am -pl authme-paper-common,authme-paper,authme-folia
+./mvnw test -am -pl authme-paper-common,authme-paper,authme-folia
 
 # Run tests in 1.21 version modules
-mvn test -am -pl authme-spigot-1.21,authme-paper,authme-folia
+./mvnw test -am -pl authme-spigot-1.21,authme-paper,authme-folia
 
 # Run tests in Minecraft 26.x modules (requires JDK 25+)
-mvn test -am -pl authme-paper-common-26,authme-paper-26,authme-folia-26
-mvn test -am -pl authme-spigot-26
-mvn test -am -pl authme-velocity-26
+./mvnw test -am -pl authme-paper-common-26,authme-paper-26,authme-folia-26
+./mvnw test -am -pl authme-spigot-26
+./mvnw test -am -pl authme-velocity-26
 
 # Run the full test suite for modules activated by the current JDK
-mvn test -P skipLongHashTests
+./mvnw test -P skipLongHashTests
 
 # Run one authme-core test class or method
-mvn test -Dtest=ClassName -pl authme-core
-mvn test -Dtest=ClassName#methodName -pl authme-core
+./mvnw test -Dtest=ClassName -pl authme-core
+./mvnw test -Dtest=ClassName#methodName -pl authme-core
 
-# Generate coverage for authme-core
-mvn clean verify -pl authme-core -am
+# Run all unit/component tests and generate per-module plus aggregate coverage
+./scripts/test-unit.sh
+
+# Run H2-backed integration suites and optional live database smoke tests
+./scripts/test-integration.sh
+
+# Aggregate coverage report (all modules active for the current JDK)
+# authme-coverage/target/site/jacoco-aggregate/index.html
+# authme-coverage/target/site/jacoco-aggregate/jacoco.xml
 ```
+
+See [docs/testing/TESTING.md](testing/TESTING.md) for test layers, disposable MySQL/PostgreSQL
+configuration, and CI coverage artifacts.
 
 ## Running development tools
 
@@ -105,13 +115,13 @@ The tooling lives in `authme-tools`, but you can run it directly from the reposi
 
 ```bash
 # Show the interactive task runner
-mvn -q -pl authme-tools -am -P run-tools process-test-classes
+./mvnw -q -pl authme-tools -am -P run-tools process-test-classes
 
 # Regenerate repository docs
-mvn -q -pl authme-tools -am -P run-tools process-test-classes "-Dexec.args=updateDocs"
+./mvnw -q -pl authme-tools -am -P run-tools process-test-classes "-Dexec.args=updateDocs"
 
 # Regenerate generated command/plugin manifests
-mvn -q -pl authme-tools -am -P run-tools process-test-classes "-Dexec.args=generateCommandsYml generatePluginYml"
+./mvnw -q -pl authme-tools -am -P run-tools process-test-classes "-Dexec.args=generateCommandsYml generatePluginYml"
 ```
 
 ## Generated files
