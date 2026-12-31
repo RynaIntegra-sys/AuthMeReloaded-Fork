@@ -59,10 +59,11 @@ mvn clean package -pl authme-velocity-26 -am
 mvn clean package -P skipJavadocGeneration
 ```
 
-On JDK 21+, the full reactor also generates aggregated API docs for the Java 21 module set under
-`target/site/apidocs` at the repository root. The aggregate Javadoc step uses the same JDK that
-launches Maven. The Java 25 profile adds the 26.x modules; it does not change the Java level of
-the Java 21 modules.
+On JDK 21+, the root Maven build configures an aggregate Javadoc execution under
+`target/site/apidocs`. It runs with the same JDK that launches Maven and is configured with
+Javadoc source level 21. On JDK 25+, both the Java 21 and Java 25 module profiles are active;
+however, the aggregate Javadoc configuration remains at source level 21. Do not treat this
+aggregate output as Java 25 API documentation for the Minecraft 26.x / Velocity 4 modules.
 
 ## Test commands
 
