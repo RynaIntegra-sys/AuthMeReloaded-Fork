@@ -32,12 +32,26 @@ function connect() {
       if (packet.plainMessage) messages.push(packet.plainMessage);
       else if (packet.message) messages.push(packet.message);
     });
+    let ready = false;
     const timer = setTimeout(() => {
       client.end('test timeout');
-      reject(new Error('Timed out connecting to ' + host + ':' + port));
+      reject(new Error('Timed out waiting for the Minecraft client to finish login/configuration at ' + host + ':' + port));
     }, timeoutMs);
-    client.once('login', () => { clearTimeout(timer); resolve({ client, messages }); });
+    // minecraft-protocol emits `success` for the login-success packet and
+    // `playerJoin` only after the configuration phase is complete. Waiting
+    // for `login` here is incorrect: that event is not emitted by clients.
+    client.once('playerJoin', () => {
+      ready = true;
+      clearTimeout(timer);
+      resolve({ client, messages });
+    });
     client.once('error', error => { clearTimeout(timer); reject(error); });
+    client.once('end', reason => {
+      if (!ready) {
+        clearTimeout(timer);
+        reject(new Error('Minecraft connection closed before login completed: ' + String(reason ?? 'no reason')));
+      }
+    });
   });
 }
 
