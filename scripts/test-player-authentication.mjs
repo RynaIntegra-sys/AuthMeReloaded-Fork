@@ -18,6 +18,15 @@ function connect() {
   return new Promise((resolve, reject) => {
     const client = mc.createClient({ host, port, username, auth: 'offline', version: '1.21.11' });
     const messages = [];
+    const packetTrace = [];
+    client.on('packet', (_, metadata) => {
+      packetTrace.push('<-' + metadata.state + '.' + metadata.name);
+    });
+    const writePacket = client.write.bind(client);
+    client.write = (name, params) => {
+      packetTrace.push('->' + client.state + '.' + name);
+      return writePacket(name, params);
+    };
     const onMessage = packet => {
       try {
         const value = typeof packet.content === 'string' ? JSON.parse(packet.content) : packet.content;
@@ -35,7 +44,8 @@ function connect() {
     let ready = false;
     const timer = setTimeout(() => {
       client.end('test timeout');
-      reject(new Error('Timed out waiting for the Minecraft client to finish login/configuration at ' + host + ':' + port));
+      reject(new Error('Timed out waiting for the Minecraft client to finish login/configuration at ' + host + ':' + port +
+        '. Packet trace: ' + packetTrace.join(', ')));
     }, timeoutMs);
     // minecraft-protocol emits `success` for the login-success packet and
     // `playerJoin` only after the configuration phase is complete. Waiting
@@ -49,7 +59,8 @@ function connect() {
     client.once('end', reason => {
       if (!ready) {
         clearTimeout(timer);
-        reject(new Error('Minecraft connection closed before login completed: ' + String(reason ?? 'no reason')));
+        reject(new Error('Minecraft connection closed before login completed: ' + String(reason ?? 'no reason') +
+          '. Packet trace: ' + packetTrace.join(', ')));
       }
     });
   });
