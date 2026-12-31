@@ -1,13 +1,10 @@
 name: Live server plugin smoke tests
-
 on:
   push:
   pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build-plugins:
     name: Build platform plugin JARs
@@ -33,7 +30,6 @@ jobs:
             authme-velocity/target/AuthMe-*-Velocity.jar
           if-no-files-found: error
           retention-days: 1
-
   live-server:
     name: Load AuthMe on ${{ matrix.platform }}
     needs: build-plugins
@@ -88,3 +84,24 @@ jobs:
           SERVER_VERSION: '1.21.11'
           STARTUP_TIMEOUT_SECONDS: '360'
         run: ./scripts/test-live-server.sh "$PLATFORM" "$PLUGIN_JAR"
+  player-authentication:
+    name: Real-player authentication flow
+    needs: build-plugins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: authme-live-plugins
+          path: .live-artifacts
+      - name: Register and authenticate a real protocol client
+        env:
+          STARTUP_TIMEOUT_SECONDS: '360'
+        run: ./scripts/test-player-authentication.sh .live-artifacts/authme-paper/target/AuthMe-6.1.1-SNAPSHOT-Paper.jar
