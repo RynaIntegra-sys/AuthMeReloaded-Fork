@@ -19,8 +19,9 @@ function connect() {
     const client = mc.createClient({ host, port, username, auth: 'offline', version: '1.21.11' });
     const messages = [];
     const packetTrace = [];
-    client.on('packet', (_, metadata) => {
-      packetTrace.push('<-' + metadata.state + '.' + metadata.name);
+    client.on('packet', (data, metadata) => {
+      const detail = metadata.name === 'show_dialog' ? ':' + JSON.stringify(data).slice(0, 3000) : '';
+      packetTrace.push('<-' + metadata.state + '.' + metadata.name + detail);
     });
     const writePacket = client.write.bind(client);
     client.write = (name, params) => {
