@@ -73,11 +73,17 @@ PROPERTIES
     command -v docker >/dev/null 2>&1 || { echo "Docker is required" >&2; exit 1; }
     mkdir -p "$WORK_DIR/plugins"
     cp "$PLUGIN_JAR" "$WORK_DIR/plugins/AuthMe.jar"
-    if [[ "$PLATFORM" == "bungee" ]]; then SERVER_TYPE=BUNGEECORD; else SERVER_TYPE=VELOCITY; fi
+    if [[ "$PLATFORM" == "bungee" ]]; then
+      SERVER_TYPE=BUNGEECORD
+      PROXY_IMAGE=itzg/mc-proxy:java21
+    else
+      SERVER_TYPE=VELOCITY
+      PROXY_IMAGE=itzg/mc-proxy:java25
+    fi
     docker run -d --name "$CONTAINER_NAME" \
       -e TYPE="$SERVER_TYPE" -e MEMORY=1G \
       -v "$WORK_DIR/plugins:/plugins:ro" \
-      itzg/mc-proxy:java21 >/dev/null
+      "$PROXY_IMAGE" >/dev/null
     LOG_SOURCE=docker
     ;;
   *)
