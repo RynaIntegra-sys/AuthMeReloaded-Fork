@@ -1,0 +1,90 @@
+name: Live server plugin smoke tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-plugins:
+    name: Build platform plugin JARs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Package all supported platform modules
+        run: ./mvnw -V -B -DskipTests -Dmaven.javadoc.skip=true package
+      - name: Upload runtime plugin JARs
+        uses: actions/upload-artifact@v4
+        with:
+          name: authme-live-plugins
+          path: |
+            authme-paper/target/AuthMe-*-Paper.jar
+            authme-folia/target/AuthMe-*-Folia.jar
+            authme-spigot-1.21/target/AuthMe-*-Spigot-1.21.jar
+            authme-bungee/target/AuthMe-*-Bungee.jar
+            authme-velocity/target/AuthMe-*-Velocity.jar
+          if-no-files-found: error
+          retention-days: 1
+
+  live-server:
+    name: Load AuthMe on ${{ matrix.platform }}
+    needs: build-plugins
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Paper
+            key: paper
+            module: authme-paper
+            jar: AuthMe-6.1.1-SNAPSHOT-Paper.jar
+          - platform: Folia
+            key: folia
+            module: authme-folia
+            jar: AuthMe-6.1.1-SNAPSHOT-Folia.jar
+          - platform: Spigot
+            key: spigot
+            module: authme-spigot-1.21
+            jar: AuthMe-6.1.1-SNAPSHOT-Spigot-1.21.jar
+          - platform: BungeeCord
+            key: bungee
+            module: authme-bungee
+            jar: AuthMe-6.1.1-SNAPSHOT-Bungee.jar
+          - platform: Velocity
+            key: velocity
+            module: authme-velocity
+            jar: AuthMe-6.1.1-SNAPSHOT-Velocity.jar
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v4
+        with:
+          name: authme-live-plugins
+          path: .live-artifacts
+      - name: Build isolated Spigot server
+        if: matrix.key == 'spigot'
+        run: |
+          mkdir -p .spigot-server
+          cd .spigot-server
+          curl --fail --location --retry 3 --output BuildTools.jar https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar
+          java -jar BuildTools.jar --rev 1.21.11
+          test -s spigot-1.21.11.jar
+      - name: Start server and assert AuthMe loads
+        env:
+          PLATFORM: ${{ matrix.key }}
+          PLUGIN_JAR: .live-artifacts/${{ matrix.module }}/target/${{ matrix.jar }}
+          SERVER_JAR: .spigot-server/spigot-1.21.11.jar
+          SERVER_VERSION: '1.21.11'
+          STARTUP_TIMEOUT_SECONDS: '360'
+        run: ./scripts/test-live-server.sh "$PLATFORM" "$PLUGIN_JAR"
