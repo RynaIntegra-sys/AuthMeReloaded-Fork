@@ -20,7 +20,7 @@ jobs:
           java-version: '25'
           cache: maven
       - name: Package all supported platform modules
-        run: ./mvnw -V -B -DskipTests -Dmaven.javadoc.skip=true package
+        run:  mvn -V -B -DskipTests -Dmaven.javadoc.skip=true package
       - name: Upload runtime plugin JARs
         uses: actions/upload-artifact@v4
         with:
