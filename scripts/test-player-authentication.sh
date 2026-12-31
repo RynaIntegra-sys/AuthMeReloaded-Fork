@@ -64,5 +64,7 @@ until (echo > /dev/tcp/127.0.0.1/25565) >/dev/null 2>&1; do
   sleep 1
 done
 cd "$ROOT_DIR"
-npm install --no-save --no-package-lock minecraft-protocol@1.66.2
+# 1.67.0 added the configuration-phase client-settings packet required by
+# modern Paper servers; 1.68.0 includes that fix and supports 1.21.11.
+npm install --no-save --no-package-lock minecraft-protocol@1.68.0
 node scripts/test-player-authentication.mjs
