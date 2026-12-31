@@ -4,31 +4,43 @@ This page documents the main build, test, and tooling commands used in this repo
 
 ## Requirements
 
-- JDK 17+ for `authme-premium`, `authme-core`, `authme-tools`, and `authme-spigot-legacy`
-- JDK 21+ for the full multi-module build, including:
+- **JDK 17+** for the Java 17 base modules:
+  - `authme-premium`
+  - `authme-core`
+  - `authme-tools`
+  - `authme-spigot-legacy`
+- **JDK 21+** additionally activates the Java 21 modules:
   - `authme-bungee`
   - `authme-spigot-1.21`
   - `authme-paper-common`
   - `authme-paper`
   - `authme-folia`
   - `authme-velocity`
+- **JDK 25+** additionally activates the Minecraft 26.x / Velocity 4 modules:
+  - `authme-spigot-26`
+  - `authme-paper-common-26`
+  - `authme-paper-26`
+  - `authme-folia-26`
+  - `authme-velocity-26`
 - Maven 3.8.8+
+
+Maven activates the `java21-modules` and `java25-modules` profiles based on the JDK running Maven. A JDK 25 build includes the base, Java 21, and Java 25 modules. A JDK 21 build does not compile the Java 25 modules.
 
 ## Build commands
 
 From the repository root:
 
 ```bash
-# Build everything available for the current JDK
+# Build all modules supported by the active JDK
 mvn clean package
 
-# Build without tests
+# Build without running tests
 mvn clean package -DskipTests
 
 # Build while skipping long hash tests
 mvn clean package -P skipLongHashTests
 
-# Build one deliverable with its dependencies
+# Build Java 21 proxy and server modules with their dependencies
 mvn clean package -pl authme-bungee -am
 mvn clean package -pl authme-velocity -am
 mvn clean package -pl authme-paper-common -am
@@ -36,13 +48,21 @@ mvn clean package -pl authme-paper -am
 mvn clean package -pl authme-folia -am
 mvn clean package -pl authme-spigot-1.21 -am
 
+# Build Minecraft 26.x / Velocity 4 modules (requires JDK 25+)
+mvn clean package -pl authme-spigot-26 -am
+mvn clean package -pl authme-paper-common-26 -am
+mvn clean package -pl authme-paper-26 -am
+mvn clean package -pl authme-folia-26 -am
+mvn clean package -pl authme-velocity-26 -am
+
 # Build without generating Javadoc
 mvn clean package -P skipJavadocGeneration
 ```
 
-On JDK 21+ builds, the full reactor also generates aggregated API docs for all built modules under
+On JDK 21+, the full reactor also generates aggregated API docs for the Java 21 module set under
 `target/site/apidocs` at the repository root. The aggregate Javadoc step uses the same JDK that
-launches Maven, so it stays aligned with the active Java 21+ module set.
+launches Maven. The Java 25 profile adds the 26.x modules; it does not change the Java level of
+the Java 21 modules.
 
 ## Test commands
 
@@ -62,7 +82,12 @@ mvn test -am -pl authme-paper-common,authme-paper,authme-folia
 # Run tests in 1.21 version modules
 mvn test -am -pl authme-spigot-1.21,authme-paper,authme-folia
 
-# Run the full test suite
+# Run tests in Minecraft 26.x modules (requires JDK 25+)
+mvn test -am -pl authme-paper-common-26,authme-paper-26,authme-folia-26
+mvn test -am -pl authme-spigot-26
+mvn test -am -pl authme-velocity-26
+
+# Run the full test suite for modules activated by the current JDK
 mvn test -P skipLongHashTests
 
 # Run one authme-core test class or method
