@@ -140,6 +140,16 @@ function connect(dialogResponse) {
   });
 }
 
+async function waitForMessage(session, pattern, label) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const matchingMessage = session.messages.find(message => pattern.test(message));
+    if (matchingMessage) return matchingMessage;
+    await sleep(100);
+  }
+  throw new Error('Timed out waiting for ' + label + '. Messages: ' + session.messages.join(' | '));
+}
+
 async function waitForDisconnect(session, label) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -159,10 +169,10 @@ try {
   if (!registration.joined) {
     throw new Error('Registration dialog was submitted but the client did not join: ' + registration.disconnectReason);
   }
-  // The registration completion message may be sent before the client enters play state.
-  // The shell wrapper verifies the server-side registration log after this flow completes.
+  // Keep the player connected until the asynchronous registration process has persisted
+  // the account and sent its success message. Disconnecting at playerJoin races that work.
+  await waitForMessage(registration, /successfully registered/i, 'registration success');
   registration.client.end('registration complete');
-  await sleep(1500);
 
   const rejectedLogin = await connect({
     id: 'authme:prejoin-login/submit',
