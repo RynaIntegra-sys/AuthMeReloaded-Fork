@@ -68,3 +68,20 @@ cd "$ROOT_DIR"
 # modern Paper servers; 1.68.0 includes that fix and supports 1.21.11.
 npm install --no-save --no-package-lock minecraft-protocol@1.68.0 prismarine-nbt@2.10.0
 node scripts/test-player-authentication.mjs
+# Registration and login complete asynchronously after the client joins. Poll the
+# authoritative server log rather than relying on chat packets sent during the
+# configuration-to-play transition.
+verification_deadline=$((SECONDS + 30))
+while :; do
+  SERVER_LOGS="$(docker logs "$CONTAINER_NAME" 2>&1)"
+  if grep -F '[AuthMe] AuthMeE2E registered ' <<<"$SERVER_LOGS" >/dev/null \
+      && grep -F '[AuthMe] AuthMeE2E logged in ' <<<"$SERVER_LOGS" >/dev/null; then
+    break
+  fi
+  if (( SECONDS >= verification_deadline )); then
+    printf '%s\n' "$SERVER_LOGS" >&2
+    echo "The server did not confirm successful registration and login" >&2
+    exit 1
+  fi
+  sleep 1
+done
