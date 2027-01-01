@@ -77,17 +77,17 @@ Requirements vary by module:
 - **JDK 17 or newer** builds the Java 17 base modules.
 - **JDK 21 or newer** also activates the Java 21 modules.
 - **JDK 25 or newer** additionally activates the Minecraft 26.x and Velocity 4 modules.
-- **Maven 3.8.8 or newer** is required.
+- The included Maven Wrapper pins **Maven 3.9.12**; a separate Maven installation is not required.
 
 Clone the repository and run:
 
 ```bash
 git clone https://github.com/RynaIntegra-sys/AuthMeReloaded-Fork.git
 cd AuthMeReloaded-Fork
-mvn clean package
+./mvnw clean package
 ```
 
-Maven automatically activates the module profiles supported by the JDK running Maven. See [docs/build.md](docs/build.md) for targeted build and test commands.
+The wrapper downloads the pinned Maven distribution on its first run. Maven automatically activates the module profiles supported by the JDK running Maven. Run `./scripts/test-unit.sh` for the unit/component suite and `./scripts/test-integration.sh` for the integration layer. See [docs/build.md](docs/build.md) and [docs/testing/TESTING.md](docs/testing/TESTING.md) for build, coverage, and database integration details.
 
 ## Support and project links
 

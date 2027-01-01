@@ -22,6 +22,8 @@ import org.mockito.Mockito;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
@@ -31,6 +33,7 @@ import static org.hamcrest.Matchers.arrayWithSize;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
@@ -281,7 +284,11 @@ class MessagesIntegrationTest {
         // given
         // Use the JAR's messages_en.yml file for this, so copy to the file we're using and reload the file handler
         File testFile = new File(dataFolder, MessagePathHelper.createMessageFilePath("test"));
-        Files.copy(TestHelper.getJarFile("/" + MessagePathHelper.DEFAULT_MESSAGES_FILE), testFile);
+        try (InputStream defaultMessages = MessagesIntegrationTest.class.getResourceAsStream(
+                "/" + MessagePathHelper.DEFAULT_MESSAGES_FILE)) {
+            assertNotNull(defaultMessages, "Default messages resource should be available on the test classpath");
+            java.nio.file.Files.copy(defaultMessages, testFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
         messagesFileHandler.reload();
 
         Map<Duration, String> expectedTexts = ImmutableMap.<Duration, String>builder()
