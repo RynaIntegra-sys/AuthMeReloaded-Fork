@@ -15,9 +15,46 @@ function flatten(value) {
     (Array.isArray(value.extra) ? value.extra.map(flatten).join('') : '');
 }
 
+function encodeVarInt(value) {
+  const bytes = [];
+  do {
+    let byte = value & 0x7f;
+    value >>>= 7;
+    if (value !== 0) byte |= 0x80;
+    bytes.push(byte);
+  } while (value !== 0);
+  return Buffer.from(bytes);
+}
+
+function encodeString(value) {
+  const data = Buffer.from(value, 'utf8');
+  return Buffer.concat([encodeVarInt(data.length), data]);
+}
+
 function createDialogResponse(fields) {
-  return nbt.comp(Object.fromEntries(
-    Object.entries(fields).map(([key, value]) => [key, nbt.string(value)])));
+  // custom_click_action carries a VarInt-length-prefixed anonymous NBT
+  // compound. prismarine-nbt writes a named root, so remove its two-byte
+  // root-name length after serialization (the root name is empty).
+  const namedNbt = nbt.writeUncompressed(nbt.comp(Object.fromEntries(
+    Object.entries(fields).map(([key, value]) => [key, nbt.string(value)]))));
+  if (namedNbt[0] !== 0x0a || namedNbt.readUInt16BE(1) !== 0) {
+    throw new Error('Expected an empty-name NBT compound for the dialog response');
+  }
+  return Buffer.concat([namedNbt.subarray(0, 1), namedNbt.subarray(3)]);
+}
+
+function writeDialogResponse(client, dialogResponse) {
+  // minecraft-data currently models this field as optional anonymousNbt,
+  // which writes a presence boolean. Vanilla's wire format instead uses a
+  // VarInt byte length followed by the unnamed NBT payload.
+  const nbtPayload = createDialogResponse(dialogResponse.fields);
+  const packet = Buffer.concat([
+    Buffer.from([0x08]), // configuration-state custom_click_action in 1.21.11
+    encodeString(dialogResponse.id),
+    encodeVarInt(nbtPayload.length),
+    nbtPayload
+  ]);
+  client.writeRaw(packet);
 }
 
 function connect(dialogResponse) {
@@ -68,10 +105,7 @@ function connect(dialogResponse) {
       if (metadata.name === 'show_dialog' && !session.responseSent) {
         session.responseSent = true;
         session.packetTrace.push('->configuration.custom_click_action(' + dialogResponse.id + ')');
-        client.write('custom_click_action', {
-          id: dialogResponse.id,
-          nbt: createDialogResponse(dialogResponse.fields)
-        });
+        writeDialogResponse(client, dialogResponse);
       }
     });
 
